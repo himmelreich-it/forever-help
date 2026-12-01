@@ -219,7 +219,9 @@ def summarize(sub, d):
         for i in d.get("equipped_items", []):
             st = ", ".join(s["display"]["display_string"] for s in i.get("stats", []) if not s.get("is_negated"))
             dur = i.get("durability", {}).get("display_string", "")
-            print(f"{i['slot']['name']:<10} {i['name']} ({i['quality']['name']}, ilvl {i['level']['value']}) {st} {dur}".rstrip())
+            # Forever's equipment response has no "level"; use ./bnet item for ilvl
+            ilvl = f", ilvl {i['level']['value']}" if "level" in i else ""
+            print(f"{i['slot']['name']:<10} {i['name']} ({i['quality']['name']}{ilvl}) {st} {dur}".rstrip())
     elif sub in ("quests", "quests/completed"):
         qs = d.get("in_progress") or d.get("quests") or []
         print(f"{len(qs)} quests")
