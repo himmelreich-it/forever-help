@@ -17,6 +17,7 @@ local NUMBERS = {
 	{ key = "craftMinSoldPerDay", label = "Craft: output must sell at least (per day)" },
 	{ key = "learnPaybackCrafts", label = "Spread a recipe's learn cost over (crafts)" },
 	{ key = "sellMinSoldPerDay", label = "Sell: minimum sales per day, else vendor" },
+	{ key = "sellMinTotal", label = "Sell: minimum lot value (silver), else vendor", scale = 100 },
 	{ key = "ahCut", label = "AH cut (%)", scale = 0.01 },
 	{ key = "auctionatorMaxAgeDays", label = "Use Auctionator prices up to (days old)" },
 }

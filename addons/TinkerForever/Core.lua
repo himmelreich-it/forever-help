@@ -22,6 +22,7 @@ local defaults = {
 		craftMinSoldPerDay = 1, -- S12
 		learnPaybackCrafts = 10, -- learn cost spread over this many crafts
 		sellMinSoldPerDay = 0.2, -- below this, AH loses to vendor
+		sellMinTotal = 5000, -- copper; a lot worth less on the AH isn't worth posting
 		ahCut = 0.05,
 		auctionatorMaxAgeDays = 3,
 		icons = true,

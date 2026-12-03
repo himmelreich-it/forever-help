@@ -249,6 +249,10 @@ function Verdict.sell(itemID, left, ctx)
 			r.reason = "vendor pays more"
 		elseif r.soldPerDay and r.soldPerDay < s.sellMinSoldPerDay then
 			r.reason = "sells " .. Verdict.fmtRate(r.soldPerDay) .. "/day"
+		elseif left > 0 and left * r.net < (s.sellMinTotal or 0) then
+			-- Not worth an AH trip: the whole lot brings less than the minimum.
+			local total = left * r.net
+			r.reason = "only " .. (ns.money and ns.money(total) or (math.floor(total) .. "c")) .. " in total"
 		end
 	end
 	if r.reason then

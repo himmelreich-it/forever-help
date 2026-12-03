@@ -7,7 +7,7 @@ local SILK, BOLT, GLOVES, ORE, SOULBOUND = 1, 2, 3, 4, 5
 
 local settings = {
 	ahCut = 0.05, craftMinPct = 20, craftMinProfit = 5000, craftMinSoldPerDay = 1,
-	learnPaybackCrafts = 10, sellMinSoldPerDay = 0.2,
+	learnPaybackCrafts = 10, sellMinSoldPerDay = 0.2, sellMinTotal = 0,
 }
 local market = { [SILK] = 1000, [BOLT] = 4000, [GLOVES] = 40000, [ORE] = 200 }
 local vendor = { [SILK] = 100, [ORE] = 300, [SOULBOUND] = 50 }
@@ -75,6 +75,15 @@ market[ORE] = 1000
 v = V.compute(ORE, "Main-1", c)
 t.eq({ v.icon, v.sell.reason }, { nil, "sells 0.1/day" }, "too slow to sell")
 market[ORE] = 200
+-- Sell: a lot worth less than the minimum (3 x 950 net = 2850 < 5000) goes to the vendor.
+settings.sellMinTotal = 5000
+c = ctx({ chars = { ["Main-1"] = { name = "Main", holdings = { [SILK] = 3 } } } })
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.icon, v.sell.count, v.sell.action, v.sell.reason }, { nil, 0, "vendor", "only 2850c in total" }, "too little to post")
+c = ctx({ chars = { ["Main-1"] = { name = "Main", holdings = { [SILK] = 6 } } } })
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.icon, v.sell.count }, { "sell", 6 }, "enough to post (6 x 950 = 5700)")
+settings.sellMinTotal = 0
 
 -- Craft: gloves from silk via bolts. Per craft: 6 silk (flattened), output 1 gloves.
 -- Income 40000 * 0.95 = 38000; cost 6 silk at sell value 950 = 5700 -> profit 32300.
