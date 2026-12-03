@@ -49,7 +49,7 @@ local function create()
 		box:SetAutoFocus(false)
 		local function commit(self)
 			local v = tonumber(self:GetText())
-			if v and v >= 0 then
+			if v and v >= 0 and not (n.key == "learnPaybackCrafts" and v < 1) then
 				ns.settings[n.key] = v * (n.scale or 1)
 				ns.Engine.changed("settings")
 			end

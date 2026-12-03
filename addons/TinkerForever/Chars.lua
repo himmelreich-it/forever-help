@@ -15,6 +15,23 @@ local Chars = {}
 ns.Chars = Chars
 
 local BAGS_FIRST, BAGS_LAST = 0, 5 -- backpack, four bags, reagent bag
+
+-- Forever's profession APIs report other skill-line IDs than SkillUp's recipe data uses
+-- (GetProfessionInfo gave 8167, 8175, ...), so professions are keyed by name, as SkillUp does
+-- (its Data/Recipes.lua ProfessionSkillLines). enUS names only.
+local SKILL_LINES = {
+	["Alchemy"] = 171, ["Blacksmithing"] = 164, ["Cooking"] = 185, ["Enchanting"] = 333,
+	["Engineering"] = 202, ["First Aid"] = 129, ["Fishing"] = 356, ["Herbalism"] = 182,
+	["Leatherworking"] = 165, ["Mining"] = 186, ["Poisons"] = 40, ["Skinning"] = 393, ["Tailoring"] = 197,
+}
+
+function Chars.skillLine(name, reported)
+	local id = name and SKILL_LINES[name]
+	if not id then
+		ns.Deps.note("profession " .. tostring(name), ("unknown profession %s (%s): not used"):format(tostring(name), tostring(reported)))
+	end
+	return id
+end
 local bankOpen = false
 
 function Chars.key()
@@ -41,7 +58,7 @@ function Chars.me()
 	if not key then return nil end
 	local c = ns.db.chars[key]
 	if not c then
-		c = { professions = {}, bags = {}, bank = {}, bound = {} }
+		c = { professions = {}, bags = {}, bank = {}, boundBags = {}, boundBank = {} }
 		ns.db.chars[key] = c
 	end
 	return c, key
@@ -62,27 +79,36 @@ end
 local function recordProfessions()
 	local c = Chars.me()
 	if not c then return end
-	local seen = {}
+	local seen, changed = {}, false
 	for _, index in pairs({ GetProfessions() }) do
-		local name, _, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
+		local name, _, rank, maxRank, _, _, reported, modifier = GetProfessionInfo(index)
+		local skillLine = Chars.skillLine(name, reported)
 		if skillLine then
 			seen[skillLine] = true
 			local p = c.professions[skillLine] or {}
-			p.name, p.rank, p.maxRank = name, rank, maxRank
+			-- Recipe colours are in effective skill (base + racial bonus), as in SkillUp.
+			local bonus = modifier or 0
+			if p.rank ~= rank or p.bonus ~= bonus then changed = true end
+			p.name, p.rank, p.maxRank, p.bonus = name, rank, maxRank, bonus
 			c.professions[skillLine] = p
 		end
 	end
 	-- Skill lines can arrive empty at login; that is not every profession dropped.
 	if next(seen) then
 		for skillLine in pairs(c.professions) do
-			if not seen[skillLine] then c.professions[skillLine] = nil end
+			if not seen[skillLine] then
+				c.professions[skillLine] = nil
+				changed = true
+			end
 		end
 	end
-	ns.Engine.changed("professions")
+	-- SKILL_LINES_CHANGED also fires on weapon skill-ups: recompute only on a profession change.
+	if changed then ns.Engine.changed("professions") end
 end
 
 local function scanBags(first, last, into, bound)
 	wipe(into)
+	wipe(bound)
 	for bag = first, last do
 		for slot = 1, C_Container.GetContainerNumSlots(bag) do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -97,15 +123,16 @@ end
 local function recordBags()
 	local c = Chars.me()
 	if not c then return end
-	c.bound = c.bound or {}
-	scanBags(BAGS_FIRST, BAGS_LAST, c.bags, c.bound)
+	c.boundBags = c.boundBags or {}
+	scanBags(BAGS_FIRST, BAGS_LAST, c.bags, c.boundBags)
 	ns.Engine.changed("bags")
 end
 
 local function recordBank()
 	local c = Chars.me()
 	if not c or not bankOpen then return end
-	scanBags(Enum.BagIndex.CharacterBankTab_1, Enum.BagIndex.CharacterBankTab_9, c.bank, c.bound)
+	c.boundBank = c.boundBank or {}
+	scanBags(Enum.BagIndex.CharacterBankTab_1, Enum.BagIndex.CharacterBankTab_9, c.bank, c.boundBank)
 	c.bankSeenAt = time()
 	ns.Engine.changed("bags")
 end
@@ -116,7 +143,8 @@ local function recordScan()
 	-- Skip another player's linked window: it is not ours.
 	if C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild() then return end
 	local info = C_TradeSkillUI.GetBaseProfessionInfo()
-	local p = info and info.professionID and c.professions[info.professionID]
+	local sl = info and SKILL_LINES[info.professionName]
+	local p = sl and c.professions[sl]
 	if p then
 		local first = not p.scannedAt
 		p.scannedAt = time()

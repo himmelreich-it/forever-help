@@ -39,5 +39,5 @@ read_globals = {
 	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",
 	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "AuctionHouseFrame",
-	"MailFrame", "MailFrameTab_OnClick", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
+	"MailFrame", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
 }

@@ -1,5 +1,5 @@
--- Mailbox helper (design 6.4): one click switches to the Send tab and attaches whole stacks for
--- one alt, up to the 12 attachment slots. You type the recipient and press Send yourself.
+-- Mailbox helper (design 6.4): on the Send tab, one click attaches whole stacks for one alt, up
+-- to the 12 attachment slots. You type the recipient and press Send yourself.
 --
 -- Forever notes:
 --   * The recipient isn't filled in: the To-field format for Forever names with surnames is not
@@ -53,7 +53,12 @@ function Mail.fill(key, items)
 		ns.print("open a mailbox first")
 		return
 	end
-	if MailFrame.selectedTab ~= SEND_TAB then MailFrameTab_OnClick(nil, SEND_TAB) end
+	-- Switching tabs from code runs Blizzard's gamepad focus code from addon context; the player
+	-- clicks the Send tab instead.
+	if MailFrame.selectedTab ~= SEND_TAB then
+		ns.print("click the Send tab first, then the line again")
+		return
+	end
 	local slots = freeSlots()
 	local notes, attached = {}, 0
 	for _, it in ipairs(items) do

@@ -97,13 +97,16 @@ end
 
 -- TSM can be installed without the desktop app's region data; then every sold-per-day is empty.
 -- Probe Linen Cloth (2589), sold on every region.
-local tsmRegion
+-- A yes is kept; a no is asked again at most every 30 s, in case TSM wasn't ready yet.
+local tsmRegion, tsmAskedAt = false, -math.huge
 function Deps.hasTSMRegion()
-	if tsmRegion == nil and Deps.hasTSM() then
+	if not tsmRegion and Deps.hasTSM() and GetTime() - tsmAskedAt > 30 then
+		tsmAskedAt = GetTime()
 		local v = Deps.call("TSM_API.GetCustomPriceValue", "DBRegionMarketAvg", "i:2589")
 		tsmRegion = type(v) == "number" and v > 0
+		if tsmRegion then ns.Engine.changed("prices") end
 	end
-	return tsmRegion == true
+	return tsmRegion
 end
 
 function Deps.bagAddon()

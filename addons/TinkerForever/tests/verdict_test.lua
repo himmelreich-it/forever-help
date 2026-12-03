@@ -118,6 +118,30 @@ c.demand = {}
 v = V.compute(SILK, "Main-1", c)
 t.eq({ v.craft.count, v.craft.reason, v.sell.count }, { 0, "need 6 per craft", 4 }, "too few for a craft")
 
+-- Only the main reagent (largest cost share) drives a craft: thread doesn't claim the gloves.
+local THREAD = 6
+market[THREAD] = 50
+local opt2 = {
+	recipeID = 901, name = "Gloves", output = { itemID = GLOVES, quantity = 1 }, perCraft = 1,
+	reagents = { { itemID = SILK, quantity = 6 }, { itemID = THREAD, quantity = 1 } },
+	crafters = { ["Main-1"] = { known = true } },
+}
+c = ctx({
+	chars = { ["Main-1"] = { name = "Main", holdings = { [SILK] = 12, [THREAD] = 10 } } },
+	craftOptions = function() return { opt2 } end,
+})
+v = V.compute(THREAD, "Main-1", c)
+t.eq({ v.craft.count, v.craft.best }, { 0, nil }, "thread is not the main reagent")
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.craft.count, v.craft.crafts }, { 6, 6 }, "silk is (capped at 2/day x 3 days)")
+
+-- A learn spread of 0 is treated as 1, not 0/0.
+settings.learnPaybackCrafts = 0
+opt2.crafters["Main-1"] = { known = false, learnCost = 0, learnSource = "trainer" }
+v = V.compute(SILK, "Main-1", c)
+t.eq(v.craft.best.profit == v.craft.best.profit, true, "profit is a number")
+settings.learnPaybackCrafts = 10
+
 t.eq(V.fmtRate(0.4), "0.4", "rate format")
 t.eq(V.fmtRate(2), "2", "rate format whole")
 

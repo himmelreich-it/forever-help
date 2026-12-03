@@ -93,8 +93,9 @@ function Todo.collect()
 	end
 	local keys = sortedIDs(group)
 	for _, key in ipairs(keys) do
-		for _, p in pairs(group[key].professions or {}) do
-			if not p.scannedAt then
+		for sl, p in pairs(group[key].professions or {}) do
+			-- Only professions with recipes; Herbalism and Skinning have no window to open.
+			if not p.scannedAt and #ns.Recipes.forSkillLine(sl) > 0 then
 				out.top[#out.top + 1] = { text = ("Open %s on %s once"):format(p.name or "?", ns.Chars.displayName(key)) }
 			end
 		end
@@ -121,21 +122,36 @@ function Todo.collect()
 			onClick = function() Todo.search(name) end,
 		}
 	end
-	-- Crafts and learns for me come from every holder's plan (alts may mail me mats).
-	local seenLearn = {}
+	-- Crafts and learns for me come from every holder's plan (alts may mail me mats). One line per
+	-- recipe: holders' crafts add up, capped at the output's sales (each holder is capped alone).
+	local merged, order = {}, {}
 	for _, key in ipairs(keys) do
 		for _, c in ipairs(plans[key].craft) do
 			if c.crafter == me then
-				local e = c.e
-				local from = c.holder ~= me and (", mats from " .. ns.Chars.displayName(c.holder)) or ""
-				local via = ""
-				if #e.opt.chain > 1 then via = ", make " .. ns.recipeName(e.opt.chain[1]) .. " first" end
-				out.craft[#out.craft + 1] = {
-					text = ("%dx %s -> +%s total (%s%s%s)"):format(c.crafts, e.opt.name, ns.money(e.profit * c.crafts),
-						e.known and "known" or "learn first", via, from),
-				}
+				local rid = c.e.opt.recipeID
+				local m = merged[rid]
+				if not m then
+					m = { e = c.e, crafts = 0, from = {} }
+					merged[rid] = m
+					order[#order + 1] = rid
+				end
+				m.crafts = math.min(m.crafts + c.crafts, c.e.capCrafts or math.huge)
+				if c.holder ~= me then m.from[#m.from + 1] = ns.Chars.displayName(c.holder) end
 			end
 		end
+	end
+	for _, rid in ipairs(order) do
+		local m = merged[rid]
+		local e = m.e
+		local via = #e.opt.chain > 1 and (", make " .. ns.recipeName(e.opt.chain[1]) .. " first") or ""
+		local from = #m.from > 0 and (", mats from " .. table.concat(m.from, ", ")) or ""
+		out.craft[#out.craft + 1] = {
+			text = ("%dx %s -> +%s total (%s%s%s)"):format(m.crafts, e.opt.name, ns.money(e.profit * m.crafts),
+				e.known and "known" or "learn first", via, from),
+		}
+	end
+	local seenLearn = {}
+	for _, key in ipairs(keys) do
 		for _, l in ipairs(plans[key].learn) do
 			local e = l.e
 			local rid = e.opt.recipeID
@@ -199,8 +215,6 @@ local function row(i)
 	if r then return r end
 	r = CreateFrame("Button", nil, child)
 	r:SetHeight(ROW)
-	r:SetPoint("LEFT", 4, 0)
-	r:SetPoint("RIGHT", -4, 0)
 	r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	r.text:SetPoint("LEFT")
 	r.text:SetPoint("RIGHT")
@@ -232,7 +246,7 @@ function Todo.render()
 			local h = row(i)
 			h:ClearAllPoints()
 			h:SetPoint("TOPLEFT", 4, -y)
-			h:SetPoint("RIGHT", -4, 0)
+			h:SetPoint("TOPRIGHT", -4, -y)
 			h.text:SetText("|cffffd100" .. sec.title .. "|r")
 			h.full, h.hint, h.onClick = sec.title, nil, nil
 			h:Show()
@@ -243,7 +257,7 @@ function Todo.render()
 				local r = row(i)
 				r:ClearAllPoints()
 				r:SetPoint("TOPLEFT", 12, -y)
-				r:SetPoint("RIGHT", -4, 0)
+				r:SetPoint("TOPRIGHT", -4, -y)
 				r.text:SetText("|cff808080nothing|r")
 				r.full, r.hint, r.onClick = "nothing", nil, nil
 				r:Show()
@@ -254,7 +268,7 @@ function Todo.render()
 				local r = row(i)
 				r:ClearAllPoints()
 				r:SetPoint("TOPLEFT", 12, -y)
-				r:SetPoint("RIGHT", -4, 0)
+				r:SetPoint("TOPRIGHT", -4, -y)
 				r.text:SetText(l.text)
 				r.full, r.hint, r.onClick = l.text, l.hint, l.onClick
 				r:Show()

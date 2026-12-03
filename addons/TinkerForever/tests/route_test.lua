@@ -61,6 +61,13 @@ local D = { id = 13, skill = sk(1, 50, 60, 70), reagents = { { itemID = THREAD, 
 r = Route.demand({ rank = 1, lookahead = 4, recipes = { B, C, D }, pool = {}, sell = sell, buy = buy })
 t.eq(r.need, { [STONE] = 4, [THREAD] = 2 }, "trainer recipe from its level; vendor recipe never")
 
+-- Racial bonus: rank is effective skill, trainers ask base skill. Base 1 + 2 racial = 3: C (train
+-- at 3) is only usable once base skill reaches 3, i.e. effective 5.
+r = Route.demand({ rank = 3, racial = 2, lookahead = 2, recipes = { C }, pool = {}, sell = sell, buy = buy })
+t.eq(r.stuck, 3, "trainer level is base skill")
+r = Route.demand({ rank = 5, racial = 2, lookahead = 1, recipes = { C }, pool = {}, sell = sell, buy = buy })
+t.eq(r.need, { [THREAD] = 1 }, "usable at effective 5")
+
 -- One intermediate step: bars made from ore when that's cheaper than buying bars.
 local makes = { [BAR] = { reagents = { { itemID = ORE, quantity = 2 } }, quantity = 1 } }
 r = Route.demand({ rank = 1, lookahead = 2, recipes = { A }, makes = makes, pool = { [BAR] = 1 },

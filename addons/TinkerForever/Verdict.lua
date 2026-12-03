@@ -127,6 +127,7 @@ function Verdict.evaluate(opt, holder, itemID, ctx)
 		return e
 	end
 	local cost = 0
+	local share = {} -- reagent cost per item, to find the main reagent
 	for _, r in ipairs(opt.reagents) do
 		local owned = Verdict.groupHas(r.itemID, ctx)
 		local unit
@@ -141,13 +142,19 @@ function Verdict.evaluate(opt, holder, itemID, ctx)
 			return e
 		end
 		cost = cost + unit * r.quantity
+		share[r.itemID] = (share[r.itemID] or 0) + unit * r.quantity
+	end
+	-- The main reagent: the largest share of the cost (lowest ID on a tie). Only it drives a
+	-- craft, so thread or dye don't each claim the whole recipe's profit.
+	for id, c in pairs(share) do
+		if not e.main or c > share[e.main] or (c == share[e.main] and id < e.main) then e.main = id end
 	end
 	local learn = 0
 	if not how.known then
 		if not how.learnCost then
 			e.reason = "learn cost unknown"
 		end
-		learn = (how.learnCost or 0) / s.learnPaybackCrafts
+		learn = (how.learnCost or 0) / math.max(1, s.learnPaybackCrafts)
 	end
 	local income = outValue * opt.output.quantity * (1 - s.ahCut)
 	e.cost = cost
@@ -195,7 +202,7 @@ function Verdict.craft(itemID, holder, left, ctx)
 	for _, opt in ipairs(options) do
 		if next(opt.crafters) then
 			local e = Verdict.evaluate(opt, holder, itemID, ctx)
-			if e.profit then
+			if e.profit and e.main == itemID then
 				if e.ok and better(e, bestOk) then bestOk = e end
 				if better(e, bestAny) then bestAny = e end
 			end
@@ -206,6 +213,8 @@ function Verdict.craft(itemID, holder, left, ctx)
 	end
 	local e = bestOk
 	local capCrafts = math.ceil(e.soldPerDay * Verdict.CRAFT_DAYS / e.opt.output.quantity - EPS)
+	e.capCrafts = capCrafts
+	if left <= 0 then return { count = 0, best = e } end
 	local crafts = math.min(math.floor(left / e.opt.perCraft + EPS), capCrafts)
 	if crafts <= 0 then
 		return { count = 0, best = e, reason = "need " .. e.opt.perCraft .. " per craft" }

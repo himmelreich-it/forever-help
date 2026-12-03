@@ -46,9 +46,19 @@ local function add(list, key, value)
 end
 
 -- Reads every recipe, a few per frame, then calls done().
+-- Whether SkillUp is installed and enabled (its API can appear later than our login: ForeverCore
+-- waits for the end of combat before it starts).
+function Recipes.expected()
+	local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "SkillUpForever")
+	return ok and loaded == true or ns.Deps.hasSkillUp()
+end
+
 function Recipes.build(done)
 	if building then return end
-	if not ns.Deps.hasSkillUp() then return end
+	if not ns.Deps.hasSkillUp() then
+		if Recipes.expected() then C_Timer.After(3, function() Recipes.build(done) end) end
+		return
+	end
 	local ids, why = ns.Deps.call(API .. "Recipes")
 	if not ids then
 		if why == "loading" then C_Timer.After(3, function() Recipes.build(done) end) end
@@ -252,11 +262,13 @@ function Recipes.routeInput(key, char, skillLine)
 			local r = db[id]
 			if r.output and not makes[r.output.itemID] then
 				local trainAt = r.req and r.req.source == "trainer" and r.req.skill
-				if Recipes.knows(key, id) or (trainAt and trainAt <= p.rank) then
+				if Recipes.knows(key, id) or (trainAt and trainAt <= p.rank + (p.bonus or 0)) then
 					makes[r.output.itemID] = { reagents = r.reagents, quantity = r.output.quantity }
 				end
 			end
 		end
 	end
-	return { rank = prof.rank, recipes = list, makes = makes, bonus = Recipes.bonus }
+	-- Colours are in effective skill (base + racial bonus); the cap moves with the bonus.
+	local bonus = prof.bonus or 0
+	return { rank = prof.rank + bonus, racial = bonus, cap = ns.Route.CAP + bonus, recipes = list, makes = makes, bonus = Recipes.bonus }
 end

@@ -18,10 +18,10 @@ local itemOf = setmetatable({}, { __mode = "k" }) -- button -> function returnin
 local function setIcon(tex, icon)
 	if icon == "level" then
 		tex:SetAtlas("bags-greenarrow")
-	elseif icon == "craft" then
-		tex:SetTexture("Interface\\Icons\\Trade_BlackSmithing")
 	else
-		tex:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+		tex:SetTexture(icon == "craft" and "Interface\\Icons\\Trade_BlackSmithing" or "Interface\\Icons\\INV_Misc_Coin_01")
+		-- An earlier SetAtlas leaves its coordinates; reset them (and trim the icon border).
+		tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	end
 end
 

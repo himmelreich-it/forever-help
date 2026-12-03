@@ -31,7 +31,8 @@ local function ceil(x)
 end
 
 -- input:
---   rank, lookahead, cap (default Route.CAP), bonus (probability)
+--   rank (effective skill), racial (bonus included in rank), lookahead, cap (default Route.CAP),
+--   bonus (chance bonus, a probability)
 --   recipes: list of { id, skill = {orange, yellow, green, grey}, reagents = {{itemID, quantity}},
 --            known = bool, trainAt = skill or nil, trainFee = copper or nil }
 --   makes:   [itemID] = { reagents = {{itemID, quantity}}, quantity = output per craft }
@@ -102,7 +103,8 @@ function Route.demand(input)
 	while s < to do
 		local best, bestCost, bestChance
 		for _, r in ipairs(input.recipes) do
-			local usable = r.known or trained[r.id] or (r.trainAt and r.trainAt <= s)
+			-- Trainers ask for base skill; s is effective skill (base + racial bonus).
+			local usable = r.known or trained[r.id] or (r.trainAt and r.trainAt <= s - (input.racial or 0))
 			local sk = r.skill
 			if usable and sk and s >= sk.orange and s < sk.green then
 				local c = Route.chance(sk, s, input.bonus)

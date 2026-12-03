@@ -42,8 +42,10 @@ local function buildCtx()
 	local chars, bound = {}, {}
 	for key, c in pairs(group) do
 		chars[key] = { name = c.name or key, holdings = ns.Chars.holdings(c) }
-		for id in pairs(c.bound or {}) do bound[id] = true end
 	end
+	-- Bound copies as last seen in the current character's bags and bank.
+	for id in pairs(group[me].boundBags or {}) do bound[id] = true end
+	for id in pairs(group[me].boundBank or {}) do bound[id] = true end
 	local price = ns.Price.functions(bound)
 	local values = ns.Values.new(price, ns.settings)
 	local c = {
@@ -93,7 +95,16 @@ end
 -- Demand tables -------------------------------------------------------------------
 
 local function computeDemand()
-	if not ns.Recipes.ready then return end
+	if not ns.Recipes.ready then
+		-- Without SkillUp there is no Level or Craft, but Sell still works.
+		if not ns.Recipes.expected() then
+			wipe(demand)
+			Engine.demandReady = true
+			clearVerdicts()
+			notify()
+		end
+		return
+	end
 	local group, me = ns.Chars.group()
 	if not group then return end
 	demandRun = demandRun + 1
@@ -161,6 +172,7 @@ end
 -- kind: "professions" and "settings" recompute demand; everything else clears verdicts.
 function Engine.changed(kind)
 	if kind == "professions" or kind == "settings" then pendingDemand = true end
+	if kind == "settings" or kind == "prices" then ns.Price.clear() end
 	if pendingRefresh then return end
 	pendingRefresh = true
 	C_Timer.After(0.5, function()
@@ -186,6 +198,7 @@ ns.part("engine", function()
 	ns.Recipes.build(function()
 		Engine.changed("professions")
 	end)
+	if not ns.Recipes.expected() then Engine.changed("professions") end
 	C_Timer.NewTicker(REFRESH_SECONDS, function()
 		ns.Price.clear()
 		Engine.changed("prices")

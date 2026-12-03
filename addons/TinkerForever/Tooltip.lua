@@ -54,8 +54,10 @@ function Tooltip.lines(v)
 		local name = e.opt.name or "?"
 		if cr.count > 0 then
 			out[#out + 1] = line("Craft", ("%d -> %s%s  +%s each%s"):format(cr.count, name, who, ns.money(e.perUnit), learn))
+		elseif v.count == 0 then
+			out[#out + 1] = line("Craft", ("%s%s %s each%s"):format(name, who, ns.money(e.perUnit), learn), true)
 		else
-			local why = cr.reason or e.reason or "?"
+			local why = cr.reason or e.reason or "none left"
 			out[#out + 1] = line("Craft", ("%s%s %s each (%s)%s"):format(name, who, ns.money(e.perUnit), why, learn), true)
 		end
 	end
@@ -64,7 +66,7 @@ function Tooltip.lines(v)
 	local spd = s.soldPerDay and (ns.Verdict.fmtRate(s.soldPerDay) .. "/day") or "?/day"
 	if s.count > 0 then
 		out[#out + 1] = line("Sell", ("%s each · %s · %s"):format(ns.money(s.value), spd, s.source or "?"))
-	elseif s.left > 0 or v.count == 0 then
+	elseif s.left > 0 or (v.count == 0 and s.value) then
 		local what = s.action == "vendor" and ("vendor %s"):format(ns.money(s.vendor)) or "keep"
 		local detail = s.value and (" · AH %s · %s"):format(ns.money(s.value), spd) or ""
 		out[#out + 1] = line("Sell", ("%s: %s%s"):format(what, s.reason or "?", detail), true)
