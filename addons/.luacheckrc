@@ -14,6 +14,8 @@ globals = {
 	"SLASH_RFTOGGLE1",
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
+	"TinkerForeverDB", "SLASH_TINKERFOREVER1", "SLASH_TINKERFOREVER2",
+	"BINDING_HEADER_TINKERFOREVER", "BINDING_NAME_TINKERFOREVER_TOGGLE",
 }
 
 read_globals = {
@@ -21,6 +23,7 @@ read_globals = {
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
 	"C_Container", "C_Item", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
+	"C_AddOns", "C_GameRules", "C_TradeSkillUI",
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime",
@@ -31,4 +34,10 @@ read_globals = {
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
 	"MAX_CHARACTER_MACROS",
+	-- Tinker Forever: all called by Blizzard's Forever UI code
+	"time", "date", "hooksecurefunc", "UnitName", "UnitFactionGroup",
+	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
+	"TooltipDataProcessor", "Settings", "UISpecialFrames",
+	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "AuctionHouseFrame",
+	"MailFrame", "MailFrameTab_OnClick", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
 }

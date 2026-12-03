@@ -1,0 +1,98 @@
+-- Item tooltip lines (design 6.2): one line per route that applies, the verdict first; a route
+-- that doesn't qualify shows greyed out with its reason.
+-- Forever can make tooltip data secret (combat, instances), so reads are guarded with
+-- issecretvalue and the block simply doesn't appear then.
+
+local _, ns = ...
+
+local Tooltip = {}
+ns.Tooltip = Tooltip
+
+local GOLD = "|cffffd100"
+local GREY = "|cff808080"
+local WHITE = "|cffffffff"
+
+local function profText(needs, key)
+	local n = needs[key]
+	if not n then return "" end
+	local parts = {}
+	for _, p in ipairs(n.profs) do
+		parts[#parts + 1] = ("%s %d -> %d"):format(p.name or "?", p.from, p.to)
+	end
+	return " (" .. table.concat(parts, ", ") .. ")"
+end
+
+local function line(label, text, dim)
+	return { (dim and GREY or GOLD) .. label .. "|r", (dim and GREY or WHITE) .. text .. "|r", dim = dim }
+end
+
+-- Lines for a verdict, also used by the to-do window: list of { label, text, dim }.
+function Tooltip.lines(v)
+	local out = {}
+	local c = ns.Engine.ctx()
+	-- Level
+	if v.level.own > 0 then
+		out[#out + 1] = line("Level", ("use %d%s"):format(v.level.own, profText(v.needs, v.holder)))
+	end
+	for _, g in ipairs(v.level.give) do
+		out[#out + 1] = line("Level", ("keep %d -> %s%s"):format(g.count, ns.Chars.displayName(g.key), profText(v.needs, g.key)))
+	end
+	if v.level.total == 0 then
+		for key, n in pairs(v.needs) do
+			out[#out + 1] = line("Level", ("%s needs %d%s"):format(ns.Chars.displayName(key), n.total, profText(v.needs, key)), true)
+		end
+	end
+	-- Craft
+	local cr = v.craft
+	local e = cr.best
+	if e then
+		local who = e.crafter ~= v.holder and (" by " .. ns.Chars.displayName(e.crafter)) or ""
+		local learn = ""
+		if not e.known then
+			learn = ("  [learn: %s, %s]"):format(e.learnSource or "?", ns.money(e.learnCost))
+		end
+		local name = e.opt.name or "?"
+		if cr.count > 0 then
+			out[#out + 1] = line("Craft", ("%d -> %s%s  +%s each%s"):format(cr.count, name, who, ns.money(e.perUnit), learn))
+		else
+			local why = cr.reason or e.reason or "?"
+			out[#out + 1] = line("Craft", ("%s%s %s each (%s)%s"):format(name, who, ns.money(e.perUnit), why, learn), true)
+		end
+	end
+	-- Sell
+	local s = v.sell
+	local spd = s.soldPerDay and (ns.Verdict.fmtRate(s.soldPerDay) .. "/day") or "?/day"
+	if s.count > 0 then
+		out[#out + 1] = line("Sell", ("%s each · %s · %s"):format(ns.money(s.value), spd, s.source or "?"))
+	elseif s.left > 0 or v.count == 0 then
+		local what = s.action == "vendor" and ("vendor %s"):format(ns.money(s.vendor)) or "keep"
+		local detail = s.value and (" · AH %s · %s"):format(ns.money(s.value), spd) or ""
+		out[#out + 1] = line("Sell", ("%s: %s%s"):format(what, s.reason or "?", detail), true)
+	end
+	if c and not ns.Recipes.ready then
+		out[#out + 1] = line("", "recipes still loading", true)
+	end
+	return out
+end
+
+local function onItem(tooltip, data)
+	if not ns.db or not data or issecretvalue(data) then return end
+	local id = data.id
+	if issecretvalue(id) or type(id) ~= "number" then return end
+	if not tooltip.AddLine then return end
+	local v = ns.Engine.verdict(id)
+	if not v then return end
+	local lines = Tooltip.lines(v)
+	if #lines == 0 then return end
+	tooltip:AddLine(ns.title, 0.4, 0.8, 1)
+	for _, l in ipairs(lines) do
+		tooltip:AddLine("  " .. l[1] .. "  " .. l[2])
+	end
+end
+
+ns.part("tooltip", function()
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+		local ok, err = pcall(onItem, tooltip, data)
+		if not ok then ns.Deps.fail("tooltip", err) end
+	end)
+end)

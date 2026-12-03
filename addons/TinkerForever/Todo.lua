@@ -1,0 +1,355 @@
+-- The to-do window (design 6.3): mail to alts, post on the AH, craft, learn a recipe, plus one
+-- summary line per alt. Opens from /tf, the minimap button or a key binding, and by itself at
+-- the mailbox, the AH, and a merchant that sells a recipe on the learn list.
+-- Forever scrambles creature IDs, so the merchant check reads the merchant's stock
+-- (GetMerchantItemID), never the NPC.
+
+local _, ns = ...
+
+local Todo = {}
+ns.Todo = Todo
+
+local WIDTH, HEIGHT, ROW = 480, 440, 16
+local SECTIONS = {
+	{ key = "top", title = "First" },
+	{ key = "mail", title = "Mail to alts" },
+	{ key = "post", title = "Post on the AH" },
+	{ key = "craft", title = "Craft" },
+	{ key = "learn", title = "Learn a recipe" },
+	{ key = "alts", title = "Alts" },
+}
+
+local frame, scroll, child
+local rows = {}
+local sectionY = {}
+local autoOpenedBy
+
+local function holdingsOf(key)
+	local c = ns.db.chars[key]
+	return c and ns.Chars.holdings(c) or {}
+end
+
+local function sortedIDs(t)
+	local ids = {}
+	for id in pairs(t) do ids[#ids + 1] = id end
+	table.sort(ids)
+	return ids
+end
+
+local function profShort(v, key)
+	local n = v.needs[key]
+	if not n then return "" end
+	local parts = {}
+	for _, p in ipairs(n.profs) do parts[#parts + 1] = ("%s %d -> %d"):format(p.name or "?", p.from, p.to) end
+	return table.concat(parts, ", ")
+end
+
+-- What one holder should do: mail per recipient, posts, crafts and learns.
+local function planFor(holder)
+	local plan = { mail = {}, post = {}, craft = {}, learn = {} }
+	for _, id in ipairs(sortedIDs(holdingsOf(holder))) do
+		local v = ns.Engine.verdict(id, holder)
+		if v then
+			for _, g in ipairs(v.level.give) do
+				plan.mail[g.key] = plan.mail[g.key] or {}
+				table.insert(plan.mail[g.key], { itemID = id, count = g.count, why = profShort(v, g.key) })
+			end
+			local cr = v.craft
+			local e = cr.best
+			if cr.count > 0 then
+				if e.crafter ~= holder then
+					plan.mail[e.crafter] = plan.mail[e.crafter] or {}
+					table.insert(plan.mail[e.crafter], { itemID = id, count = cr.count, why = "to craft " .. e.opt.name })
+				end
+				plan.craft[#plan.craft + 1] = { crafter = e.crafter, crafts = cr.crafts, e = e, itemID = id, holder = holder }
+				if not e.known then
+					plan.learn[#plan.learn + 1] = { crafter = e.crafter, e = e }
+				end
+			end
+			if v.sell.count > 0 then
+				plan.post[#plan.post + 1] = { itemID = id, count = v.sell.count, s = v.sell }
+			end
+		end
+	end
+	return plan
+end
+
+local function mailText(key, items)
+	local parts = {}
+	for _, it in ipairs(items) do
+		parts[#parts + 1] = ("%d %s%s"):format(it.count, ns.itemName(it.itemID), it.why ~= "" and (" (" .. it.why .. ")") or "")
+	end
+	return ns.Chars.displayName(key) .. ": " .. table.concat(parts, ", ")
+end
+
+-- Builds the list: { [section] = { { text, onClick, hint } } }, plus recipe items to learn.
+function Todo.collect()
+	local out = { top = {}, mail = {}, post = {}, craft = {}, learn = {}, alts = {} }
+	local learnItems = {}
+	local group, me = ns.Chars.group()
+	if not group or not ns.Engine.demandReady then
+		out.top[1] = { text = ns.Recipes.ready and "Working out the levelling routes..." or "Waiting for SkillUp's recipes..." }
+		return out, learnItems
+	end
+	local keys = sortedIDs(group)
+	for _, key in ipairs(keys) do
+		for _, p in pairs(group[key].professions or {}) do
+			if not p.scannedAt then
+				out.top[#out.top + 1] = { text = ("Open %s on %s once"):format(p.name or "?", ns.Chars.displayName(key)) }
+			end
+		end
+	end
+
+	local plans = {}
+	for _, key in ipairs(keys) do plans[key] = planFor(key) end
+	local mine = plans[me]
+
+	for _, key in ipairs(sortedIDs(mine.mail)) do
+		local items = mine.mail[key]
+		out.mail[#out.mail + 1] = {
+			text = mailText(key, items),
+			hint = "At a mailbox: click to attach these (whole stacks)",
+			onClick = function() ns.Mail.fill(key, items) end,
+		}
+	end
+	for _, p in ipairs(mine.post) do
+		local name = ns.itemName(p.itemID)
+		out.post[#out.post + 1] = {
+			text = ("%d %s · ~%s each · %s/day"):format(p.count, name, ns.money(p.s.value),
+				p.s.soldPerDay and ns.Verdict.fmtRate(p.s.soldPerDay) or "?"),
+			hint = "At the AH: click to search it in Auctionator",
+			onClick = function() Todo.search(name) end,
+		}
+	end
+	-- Crafts and learns for me come from every holder's plan (alts may mail me mats).
+	local seenLearn = {}
+	for _, key in ipairs(keys) do
+		for _, c in ipairs(plans[key].craft) do
+			if c.crafter == me then
+				local e = c.e
+				local from = c.holder ~= me and (", mats from " .. ns.Chars.displayName(c.holder)) or ""
+				local via = ""
+				if #e.opt.chain > 1 then via = ", make " .. ns.recipeName(e.opt.chain[1]) .. " first" end
+				out.craft[#out.craft + 1] = {
+					text = ("%dx %s -> +%s total (%s%s%s)"):format(c.crafts, e.opt.name, ns.money(e.profit * c.crafts),
+						e.known and "known" or "learn first", via, from),
+				}
+			end
+		end
+		for _, l in ipairs(plans[key].learn) do
+			local e = l.e
+			local rid = e.opt.recipeID
+			if l.crafter == me and not seenLearn[rid] then
+				seenLearn[rid] = true
+				-- Crafts until the learn cost is earned back, from the profit before the learn share.
+				local gross = e.learnCost and e.profit + e.learnCost / ns.settings.learnPaybackCrafts
+				local payback = gross and gross > 0 and math.ceil(e.learnCost / gross) or nil
+				out.learn[#out.learn + 1] = {
+					text = ("%s · %s · %s%s"):format(e.opt.name, e.learnSource or "?", ns.money(e.learnCost),
+						payback and (" · pays back after %d craft%s"):format(payback, payback == 1 and "" or "s") or ""),
+				}
+				local how = e.opt.crafters[me]
+				if how and how.recipeItem then learnItems[how.recipeItem] = true end
+			end
+		end
+	end
+
+	-- One summary line per alt (S19).
+	for _, key in ipairs(keys) do
+		if key ~= me then
+			local todo = {}
+			for _, to in ipairs(sortedIDs(plans[key].mail)) do
+				local items = plans[key].mail[to]
+				local n = 0
+				for _, it in ipairs(items) do n = n + it.count end
+				todo[#todo + 1] = ("mail %d %s to %s"):format(n, #items == 1 and ns.itemName(items[1].itemID) or "items",
+					ns.Chars.displayName(to))
+			end
+			for _, k2 in ipairs(keys) do
+				for _, c in ipairs(plans[k2].craft) do
+					if c.crafter == key then todo[#todo + 1] = ("craft %dx %s"):format(c.crafts, c.e.opt.name) end
+				end
+			end
+			if #plans[key].post > 0 then todo[#todo + 1] = ("post %d items"):format(#plans[key].post) end
+			if #todo > 0 then
+				local shown = {}
+				for i = 1, math.min(3, #todo) do shown[i] = todo[i] end
+				out.alts[#out.alts + 1] = {
+					text = ("%s: %d to do (%s%s)"):format(ns.Chars.displayName(key), #todo, table.concat(shown, ", "),
+						#todo > 3 and ", ..." or ""),
+				}
+			end
+		end
+	end
+	return out, learnItems
+end
+
+function Todo.search(name)
+	if not AuctionHouseFrame or not AuctionHouseFrame:IsShown() then
+		ns.print("open the auction house first")
+		return
+	end
+	ns.Deps.call("Auctionator.API.v1.MultiSearchExact", "TinkerForever", { name })
+end
+
+-- Window ------------------------------------------------------------------------------
+
+local function row(i)
+	local r = rows[i]
+	if r then return r end
+	r = CreateFrame("Button", nil, child)
+	r:SetHeight(ROW)
+	r:SetPoint("LEFT", 4, 0)
+	r:SetPoint("RIGHT", -4, 0)
+	r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	r.text:SetPoint("LEFT")
+	r.text:SetPoint("RIGHT")
+	r.text:SetJustifyH("LEFT")
+	r.text:SetWordWrap(false)
+	r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	r:SetScript("OnClick", function(self)
+		if self.onClick then self.onClick() end
+	end)
+	r:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(self.full, 1, 1, 1, true)
+		if self.hint then GameTooltip:AddLine(self.hint, 0.6, 0.8, 1, true) end
+		GameTooltip:Show()
+	end)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	rows[i] = r
+	return r
+end
+
+function Todo.render()
+	if not frame or not frame:IsShown() then return end
+	local data = Todo.collect()
+	local i, y = 0, 0
+	for _, sec in ipairs(SECTIONS) do
+		local list = data[sec.key]
+		if #list > 0 or sec.key ~= "top" then
+			i = i + 1
+			local h = row(i)
+			h:ClearAllPoints()
+			h:SetPoint("TOPLEFT", 4, -y)
+			h:SetPoint("RIGHT", -4, 0)
+			h.text:SetText("|cffffd100" .. sec.title .. "|r")
+			h.full, h.hint, h.onClick = sec.title, nil, nil
+			h:Show()
+			sectionY[sec.key] = y
+			y = y + ROW + 2
+			if #list == 0 then
+				i = i + 1
+				local r = row(i)
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", 12, -y)
+				r:SetPoint("RIGHT", -4, 0)
+				r.text:SetText("|cff808080nothing|r")
+				r.full, r.hint, r.onClick = "nothing", nil, nil
+				r:Show()
+				y = y + ROW
+			end
+			for _, l in ipairs(list) do
+				i = i + 1
+				local r = row(i)
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", 12, -y)
+				r:SetPoint("RIGHT", -4, 0)
+				r.text:SetText(l.text)
+				r.full, r.hint, r.onClick = l.text, l.hint, l.onClick
+				r:Show()
+				y = y + ROW
+			end
+			y = y + 6
+		end
+	end
+	for n = i + 1, #rows do rows[n]:Hide() end
+	child:SetHeight(math.max(y, 1))
+end
+
+local function create()
+	frame = CreateFrame("Frame", "TinkerForeverTodoFrame", UIParent, "BasicFrameTemplateWithInset")
+	frame:SetSize(WIDTH, HEIGHT)
+	frame:SetFrameStrata("MEDIUM")
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetClampedToScreen(true)
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, relPoint, x, y = self:GetPoint()
+		ns.db.todo.pos = { point, relPoint, x, y }
+	end)
+	local pos = ns.db.todo.pos
+	if pos then
+		frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+	else
+		frame:SetPoint("CENTER")
+	end
+	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	frame.title:SetPoint("TOP", 0, -5)
+	frame.title:SetText(ns.title)
+	scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 10, -30)
+	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+	child = CreateFrame("Frame", nil, scroll)
+	child:SetSize(WIDTH - 44, 1)
+	scroll:SetScrollChild(child)
+	frame:SetScript("OnShow", Todo.render)
+	frame:Hide()
+	table.insert(UISpecialFrames, "TinkerForeverTodoFrame") -- Escape closes it
+end
+
+function Todo.show(section)
+	if not frame then create() end
+	frame:Show()
+	Todo.render()
+	if section and sectionY[section] then scroll:SetVerticalScroll(sectionY[section]) end
+end
+
+function Todo.toggle()
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		autoOpenedBy = nil
+		Todo.show()
+	end
+end
+
+local function autoOpen(by, section)
+	if not ns.settings.autoOpen then return end
+	if frame and frame:IsShown() then
+		Todo.show(section)
+		return
+	end
+	autoOpenedBy = by
+	Todo.show(section)
+end
+
+local function autoClose(by)
+	if frame and frame:IsShown() and autoOpenedBy == by then frame:Hide() end
+	autoOpenedBy = nil
+end
+
+local function merchantHasRecipe()
+	local _, learnItems = Todo.collect()
+	if not next(learnItems) then return false end
+	for i = 1, GetMerchantNumItems() do
+		local id = GetMerchantItemID(i)
+		if id and learnItems[id] then return true end
+	end
+	return false
+end
+
+ns.part("todo", function()
+	ns.Engine.onUpdate(Todo.render)
+	ns.on("MAIL_SHOW", function() autoOpen("mail", "mail") end)
+	ns.on("MAIL_CLOSED", function() autoClose("mail") end)
+	ns.on("AUCTION_HOUSE_SHOW", function() autoOpen("ah", "post") end)
+	ns.on("AUCTION_HOUSE_CLOSED", function() autoClose("ah") end)
+	ns.on("MERCHANT_SHOW", function()
+		if merchantHasRecipe() then autoOpen("merchant", "learn") end
+	end)
+	ns.on("MERCHANT_CLOSED", function() autoClose("merchant") end)
+end)
