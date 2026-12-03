@@ -115,6 +115,52 @@ local function hideTip(button)
 	end
 end
 
+-- The outer edges of a frame and its visible children, in screen pixels. BagPad draws its window
+-- and detail panel as children of Blizzard's bag frame, larger than the frame itself, so the
+-- frame's own edges would put the box over the items.
+local function extent(frame)
+	local s = frame:GetEffectiveScale()
+	local l, b, r, t = frame:GetLeft(), frame:GetBottom(), frame:GetRight(), frame:GetTop()
+	if not l then return nil end
+	l, b, r, t = l * s, b * s, r * s, t * s
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child:IsVisible() and child:GetLeft() then
+			local cs = child:GetEffectiveScale()
+			l = math.min(l, child:GetLeft() * cs)
+			b = math.min(b, child:GetBottom() * cs)
+			r = math.max(r, child:GetRight() * cs)
+			t = math.max(t, child:GetTop() * cs)
+		end
+	end
+	return l, b, r, t
+end
+
+-- Outside the bag window, so it never covers items or buttons however big the bags get: above it
+-- when there's room, else below, else beside it; only when none fits, over its top edge.
+local function place(anchor)
+	tip:ClearAllPoints()
+	local l, b, r, t = extent(anchor)
+	local ts = tip:GetEffectiveScale()
+	local w, h = tip:GetWidth() * ts, tip:GetHeight() * ts
+	local sw, sh = UIParent:GetWidth() * UIParent:GetEffectiveScale(), UIParent:GetHeight() * UIParent:GetEffectiveScale()
+	local x, y -- bottom-left corner in screen pixels
+	if not l then
+		tip:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
+		return
+	elseif sh - t >= h + 4 then
+		x, y = r - w, t + 4
+	elseif b >= h + 4 then
+		x, y = r - w, b - 4 - h
+	elseif sw - r >= w + 4 then
+		x, y = r + 4, t - h
+	elseif l >= w + 4 then
+		x, y = l - 4 - w, t - h
+	else
+		x, y = r - w, t - h
+	end
+	tip:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", math.max(0, x) / ts, math.max(0, y) / ts)
+end
+
 local function showTip(button, itemID, anchor)
 	hideTip()
 	local v = itemID and ns.Engine.verdict(itemID)
@@ -123,25 +169,21 @@ local function showTip(button, itemID, anchor)
 	tip:SetOwner(UIParent, "ANCHOR_NONE")
 	addLines(tip, lines)
 	tip:Show()
-	-- Below the bags, clear of BagPad's header buttons; above them when there's no room below.
-	tip:ClearAllPoints()
-	local need = (tip:GetHeight() + 8) * tip:GetEffectiveScale()
-	local bottom = (anchor:GetBottom() or 0) * anchor:GetEffectiveScale()
-	if bottom >= need then
-		tip:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
-	else
-		tip:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
-	end
+	place(anchor)
 	tipOwner = button
 end
 
--- Whether the slot still has the mouse or the gamepad cursor. Moving the gamepad cursor off the
--- item grid (to the bag buttons) doesn't always fire ExitButton, so this is checked as well.
+-- Whether the slot still has the mouse or the gamepad cursor.
+-- In gamepad mode the hidden mouse pointer can still rest on the slot, so mouse-over alone isn't
+-- enough: when Blizzard's tooltip has moved to another owner (Clean Up Bags, a bag button), or
+-- the gamepad cursor is somewhere else, the slot has lost focus.
 local function stillFocused(button)
 	if not button:IsVisible() then return false end
-	if button:IsMouseOver() then return true end
+	if GameTooltip:IsShown() and GameTooltip:GetOwner() ~= button then return false end
 	local nav = rawget(_G, "SmartNavigation")
-	return nav ~= nil and nav.currentButton == button
+	local current = nav and nav.currentButton
+	if current then return current == button end
+	return button:IsMouseOver()
 end
 
 local function onBagEnter(_, button)
