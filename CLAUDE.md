@@ -66,10 +66,7 @@ When asked about a dungeon or a set of quests:
 
 ## Addons
 
-- Source lives in `addons/<Name>/`; edit there, never in the game folder. Install with `addons/install [Name]` (copies to `WOW_ADDONS_DIR` from `.env`).
-- A new addon needs a full client restart; changes to an installed one load on `/reload`.
-- Forever hides auras ("secret values") in combat, but your own casts (`UNIT_SPELLCAST_SUCCEEDED`) stay readable. Read buffs out of combat, follow casts in combat, and guard reads with `issecretvalue`.
-- No third-party libraries copied into the repo (licences); write small helpers instead.
+Source lives in `addons/<Name>/`; edit there, never in the game folder. **Before writing, fixing or reviewing addon code, read `addons/CLAUDE.md`**: the dev loop (API lookup, check, test, install, BugGrabber) and coding rules.
 
 ## Gear advice
 

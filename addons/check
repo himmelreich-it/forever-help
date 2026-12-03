@@ -1,0 +1,32 @@
+#!/bin/sh
+# Static checks for the addons in this folder: luacheck plus TOC sanity.
+# Usage: addons/check [AddonName ...]   (default: all of them)
+# Needs luacheck (brew install luacheck).
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here"
+command -v luacheck >/dev/null || { echo "luacheck missing: brew install luacheck" >&2; exit 1; }
+FOREVER_INTERFACE=16001 # client 1.60.1; update when the patch changes it
+
+if [ $# -eq 0 ]; then
+	set -- $(ls -d */ | tr -d /)
+fi
+
+fail=0
+for name in "$@"; do
+	toc="$name/$name.toc"
+	[ -f "$toc" ] || { echo "$name: no $toc" >&2; fail=1; continue; }
+	grep -q "^## Interface:.*\b$FOREVER_INTERFACE\b" "$toc" \
+		|| { echo "$toc: ## Interface lacks $FOREVER_INTERFACE" >&2; fail=1; }
+	listed=$(grep -v '^#' "$toc" | grep -v '^[[:space:]]*$' | tr -d '\r' | tr '\\' '/')
+	for f in $listed; do
+		[ -f "$name/$f" ] || { echo "$toc: lists missing file $f" >&2; fail=1; }
+	done
+	for f in $(cd "$name" && find . -name '*.lua' -not -path './tests/*' | sed 's|^\./||'); do
+		echo "$listed" | grep -qxF "$f" || { echo "$toc: $f is not listed, so it never loads" >&2; fail=1; }
+	done
+	luacheck --formatter plain --codes "$name" || fail=1
+done
+[ "$fail" -eq 0 ] && echo "check: OK ($*)"
+exit "$fail"
