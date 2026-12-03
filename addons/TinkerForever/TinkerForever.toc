@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Tinker Forever
 ## Notes: Says what to do with each item in your bags and bank: level a profession (yours or an alt's), craft it into something that sells, or sell it. /tf
-## Version: 0.1.2
+## Version: 0.1.3
 ## OptionalDeps: SkillUpForever, Auctionator, TradeSkillMaster, Bagnon, BagPad
 ## SavedVariables: TinkerForeverDB
 ## IconTexture: Interface\Icons\Trade_BlackSmithing

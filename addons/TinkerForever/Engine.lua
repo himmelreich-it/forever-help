@@ -237,6 +237,8 @@ function Engine.debug(itemID)
 	for _, g in ipairs(v.level.give) do p(("    give %d to %s"):format(g.count, ns.Chars.displayName(g.key))) end
 	local list = c.craftOptions(itemID)
 	p(("  Craft: %d units; %d options"):format(v.craft.count, #list))
+	-- Recipes nobody in the group can make go on one summary line: cloth has 100+ of them.
+	local nobody = {}
 	for _, o in ipairs(list) do
 		local e = next(o.crafters) and ns.Verdict.evaluate(o, v.holder, itemID, c)
 		if e then
@@ -244,8 +246,14 @@ function Engine.debug(itemID)
 				ns.money(e.profit), ns.money(e.perUnit), e.pct and ("%d"):format(math.min(e.pct, 9999)) or "?",
 				tostring(e.soldPerDay), e.ok and " OK" or (" - " .. tostring(e.reason))))
 		else
-			p(("    %s: nobody in the group can make it"):format(o.name))
+			nobody[#nobody + 1] = o.name or "?"
 		end
+	end
+	if #nobody > 0 then
+		local shown = {}
+		for i = 1, math.min(3, #nobody) do shown[i] = nobody[i] end
+		p(("    %d recipe%s nobody in the group can make (%s%s)"):format(#nobody, #nobody == 1 and "" or "s", table.concat(shown, ", "),
+			#nobody > 3 and ", ..." or ""))
 	end
 	local s = v.sell
 	p(("  Sell: %d%s"):format(s.count, s.reason and (" - " .. s.reason .. ", " .. tostring(s.action)) or ""))
