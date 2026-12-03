@@ -216,7 +216,7 @@ end)
 
 function Engine.debug(itemID)
 	if not itemID then
-		ns.print("usage: /tf debug <itemID>  (or shift-click an item into the command)")
+		ns.print("/tf debug: hover an item first, or type part of its name (/tf debug peacebloom), or shift-click it in")
 		return
 	end
 	local p = ns.print

@@ -93,6 +93,8 @@ local function onItem(tooltip, data)
 	local id = data.id
 	if issecretvalue(id) or type(id) ~= "number" then return end
 	if not tooltip.AddLine then return end
+	-- Only the main tooltip: comparison tooltips fire after it with the equipped item.
+	if tooltip == GameTooltip then Tooltip.lastItemID = id end
 	local v = ns.Engine.verdict(id)
 	if not v then return end
 	local lines = Tooltip.lines(v)
@@ -167,6 +169,7 @@ end
 
 local function showTip(button, itemID, anchor)
 	hideTip()
+	if itemID then Tooltip.lastItemID = itemID end
 	local v = itemID and ns.Engine.verdict(itemID)
 	local lines = v and Tooltip.lines(v)
 	if not lines or #lines == 0 then return end

@@ -113,6 +113,36 @@ end
 
 -- Slash commands ---------------------------------------------------------------
 
+-- What /tf debug looks at: an item link or ID; else part of the name of something in your bags or
+-- bank; with nothing typed, the last item whose tooltip or box was shown. Shift-clicking an item
+-- into chat is awkward with a controller, hence the last two.
+function ns.debugTarget(rest)
+	local id = tonumber(rest:match("item:(%d+)") or rest:match("^%d+$") or "")
+	if id then return id end
+	if rest == "" then return ns.Tooltip.lastItemID end
+	local c = ns.Chars.me()
+	local want = rest:lower()
+	local hits = {}
+	for itemID in pairs(c and ns.Chars.holdings(c) or {}) do
+		local name = C_Item.GetItemNameByID(itemID)
+		if name and name:lower():find(want, 1, true) then
+			if name:lower() == want then return itemID end
+			hits[#hits + 1] = { id = itemID, name = name }
+		end
+	end
+	-- Shortest name first, then item ID, so the pick doesn't depend on table order.
+	table.sort(hits, function(a, b)
+		if #a.name ~= #b.name then return #a.name < #b.name end
+		return a.id < b.id
+	end)
+	if #hits > 1 then
+		local others = {}
+		for i = 2, math.min(4, #hits) do others[#others + 1] = hits[i].name end
+		ns.print(("also matches: %s%s"):format(table.concat(others, ", "), #hits > 4 and ", ..." or ""))
+	end
+	return hits[1] and hits[1].id
+end
+
 SLASH_TINKERFOREVER1 = "/tf"
 SLASH_TINKERFOREVER2 = "/tinker"
 SlashCmdList.TINKERFOREVER = function(msg)
@@ -125,14 +155,19 @@ SlashCmdList.TINKERFOREVER = function(msg)
 	elseif cmd == "check" then
 		ns.Check.run()
 	elseif cmd == "debug" then
-		ns.Engine.debug(tonumber(rest:match("item:(%d+)") or rest:match("^%d+") or ""))
+		local id = ns.debugTarget(rest)
+		if not id and rest ~= "" then
+			ns.print(("nothing in your bags or bank matches \"%s\""):format(rest))
+		else
+			ns.Engine.debug(id)
+		end
 	elseif cmd == "reset" then
 		ns.Engine.reset()
 		ns.print("caches cleared, recomputing")
 	elseif cmd == "settings" then
 		ns.Settings.open()
 	else
-		ns.print("/tf: to-do list · /tf check · /tf log · /tf debug <itemID or link> · /tf reset · /tf settings")
+		ns.print("/tf: to-do list · /tf check · /tf log · /tf debug [item name, link or ID; empty = last hovered] · /tf reset · /tf settings")
 	end
 end
 
