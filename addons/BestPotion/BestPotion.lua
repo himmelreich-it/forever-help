@@ -12,6 +12,8 @@
 -- strongest first: /use skips ones you no longer carry, and the shared
 -- potion cooldown stops a second one from firing on the same press.
 
+local _, ns = ...
+
 local MACROS = {
 	{ kind = "health", name = "BestHeal", empty = "No healing potion" },
 	{ kind = "mana", name = "BestMana", empty = "No mana potion" },
@@ -19,81 +21,62 @@ local MACROS = {
 local QUESTION_MARK = 134400
 local MAX_BODY = 255
 
-local CONSUMABLE = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or 0
-
--- Forever moved the item globals into C_Item; keep the old names as a fallback.
-local ItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-local ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local CONSUMABLE = Enum.ItemClass.Consumable
 
 local function numSlots(bag)
-	if C_Container and C_Container.GetContainerNumSlots then
-		return C_Container.GetContainerNumSlots(bag) or 0
-	end
-	return GetContainerNumSlots(bag) or 0
+	return C_Container.GetContainerNumSlots(bag) or 0
 end
 
 local function itemAt(bag, slot)
-	if C_Container and C_Container.GetContainerItemInfo then
-		local info = C_Container.GetContainerItemInfo(bag, slot)
-		return info and info.itemID
-	end
-	local _, _, _, _, _, _, link = GetContainerItemInfo(bag, slot)
-	return link and tonumber(link:match("item:(%d+)"))
+	local info = C_Container.GetContainerItemInfo(bag, slot)
+	return info and info.itemID
 end
 
 -- Tooltip lines of a bag item, as plain strings.
-local scanner
 local function tooltipLines(bag, slot)
 	local out = {}
-	if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-		local data = C_TooltipInfo.GetBagItem(bag, slot)
-		for _, line in ipairs(data and data.lines or {}) do
-			if type(line.leftText) == "string" then out[#out + 1] = line.leftText end
-		end
-		return out
-	end
-	if not scanner then
-		scanner = CreateFrame("GameTooltip", "BestPotionScanner", nil, "GameTooltipTemplate")
-		scanner:SetOwner(WorldFrame, "ANCHOR_NONE")
-	end
-	scanner:ClearLines()
-	scanner:SetBagItem(bag, slot)
-	for i = 1, scanner:NumLines() do
-		local fs = _G["BestPotionScannerTextLeft" .. i]
-		local text = fs and fs:GetText()
-		if text then out[#out + 1] = text end
+	local data = C_TooltipInfo.GetBagItem(bag, slot)
+	for _, line in ipairs(data and data.lines or {}) do
+		if type(line.leftText) == "string" then out[#out + 1] = line.leftText end
 	end
 	return out
 end
 
 -- { health = amount, mana = amount } for a potion, or false. Cached by item.
+-- At login item and spell data (the tooltip's "Use:" line, required level)
+-- is often not loaded yet; such items are requested, left out of the cache,
+-- and picked up again when GET_ITEM_INFO_RECEIVED / SPELL_DATA_LOAD_RESULT
+-- arrives. Items whose data fails to load are listed in `failed`.
 local cache = {}
+local waiting = false -- some item's data was requested and hasn't arrived
+local failed = {} -- itemID -> true when the client couldn't load it
 local function restores(itemID, bag, slot)
 	if cache[itemID] ~= nil then return cache[itemID] end
-	local _, _, _, _, _, classID = ItemInfoInstant(itemID)
+	if failed[itemID] then return false end
+	if not C_Item.IsItemDataCachedByID(itemID) then
+		C_Item.RequestLoadItemDataByID(itemID)
+		waiting = true
+		return false
+	end
+	local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
 	if classID ~= CONSUMABLE then
 		cache[itemID] = false
 		return false
 	end
-	local found
-	for _, text in ipairs(tooltipLines(bag, slot)) do
-		local line = text:lower()
-		if line:find("^use:") and line:find("restores") and not line:find(" over ") and not line:find("seated") then
-			local lo, hi, what = line:match("restores (%d+) to (%d+) (.-)%.")
-			if not lo then
-				lo, what = line:match("restores (%d+) (.-)%.")
-				hi = lo
-			end
-			if lo then
-				local amount = (tonumber(lo) + tonumber(hi)) / 2
-				found = found or {}
-				if what:find("health") then found.health = amount end
-				if what:find("mana") then found.mana = amount end
-			end
+	local lines = tooltipLines(bag, slot)
+	local found = ns.ParseRestores(lines)
+	if not found then
+		local _, spellID = C_Item.GetItemSpell(itemID)
+		if #lines == 0 then
+			C_Item.RequestLoadItemDataByID(itemID)
+			waiting = true
+			return false
+		elseif spellID and not C_Spell.IsSpellDataCached(spellID) then
+			C_Spell.RequestLoadSpellData(spellID)
+			waiting = true
+			return false
 		end
 	end
-	-- Item data not loaded yet: try again on the next bag update.
-	if not found and #tooltipLines(bag, slot) == 0 then return false end
 	cache[itemID] = found or false
 	return cache[itemID]
 end
@@ -108,7 +91,7 @@ local function ranked(kind)
 			if id and not seen[id] then
 				seen[id] = true
 				local r = restores(id, bag, slot)
-				local minLevel = select(5, ItemInfo(id)) or 0
+				local minLevel = select(5, C_Item.GetItemInfo(id)) or 0
 				if r and r[kind] and minLevel <= level then
 					list[#list + 1] = { id = id, amount = r[kind] }
 				end
@@ -144,6 +127,7 @@ local function update(verbose)
 		return
 	end
 	dirty = false
+	waiting = false
 	for _, m in ipairs(MACROS) do
 		local text, best = body(m)
 		local index = GetMacroIndexByName(m.name)
@@ -158,7 +142,7 @@ local function update(verbose)
 			EditMacro(index, m.name, QUESTION_MARK, text)
 		end
 		if verbose then
-			local name = best and (ItemInfo(best.id) or ("item " .. best.id)) or "none"
+			local name = best and (C_Item.GetItemInfo(best.id) or ("item " .. best.id)) or "none"
 			print(("Best Potion: %s -> %s%s"):format(m.name, name, best and (" (" .. best.amount .. ")") or ""))
 		end
 	end
@@ -169,14 +153,39 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
-ev:SetScript("OnEvent", function(_, event)
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:RegisterEvent("SPELL_DATA_LOAD_RESULT")
+
+-- Events come in bursts (login, looting, item data arriving one by one), so
+-- the first one schedules an update a second later and the rest of the burst
+-- rides along. The delay also lets the macro list load after login before we
+-- look for our macros.
+local pending = false
+local function schedule()
+	if pending then return end
+	pending = true
+	C_Timer.After(1, function()
+		pending = false
+		update(false)
+	end)
+end
+
+ev:SetScript("OnEvent", function(_, event, id, success)
 	if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
-	update(false)
+	if event == "GET_ITEM_INFO_RECEIVED" or event == "SPELL_DATA_LOAD_RESULT" then
+		if not waiting then return end
+		if success == false then
+			if event == "GET_ITEM_INFO_RECEIVED" then failed[id] = true end
+			return -- a failed spell load is retried on the next bag update
+		end
+	end
+	schedule()
 end)
 
 SLASH_BESTPOTION1 = "/bestpotion"
 SlashCmdList.BESTPOTION = function()
 	wipe(cache)
+	wipe(failed)
 	if InCombatLockdown() then
 		print("Best Potion: in combat, will update when it ends.")
 		dirty = true

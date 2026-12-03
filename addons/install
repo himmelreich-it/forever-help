@@ -6,6 +6,10 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 env_file="$here/../.env"
+# In a git worktree .env lives only in the main checkout.
+if [ ! -f "$env_file" ]; then
+	env_file="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/../.env"
+fi
 if [ -z "${WOW_ADDONS_DIR:-}" ] && [ -f "$env_file" ]; then
 	WOW_ADDONS_DIR=$(sed -n 's/^WOW_ADDONS_DIR=//p' "$env_file" | tail -n 1)
 fi
@@ -20,6 +24,6 @@ fi
 for name in "$@"; do
 	[ -f "$here/$name/$name.toc" ] || { echo "No addon $name" >&2; exit 1; }
 	mkdir -p "$WOW_ADDONS_DIR/$name"
-	rsync -a --delete "$here/$name/" "$WOW_ADDONS_DIR/$name/"
+	rsync -a --delete --delete-excluded --exclude tests/ "$here/$name/" "$WOW_ADDONS_DIR/$name/"
 	echo "Installed $name"
 done

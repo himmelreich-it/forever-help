@@ -1,7 +1,8 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Best Potion
 ## Notes: Keeps two macros, BestHeal and BestMana, pointed at your strongest healing and mana potion. Drag them onto a bar. /bestpotion
-## Version: 0.1.0
+## Version: 0.1.2
 ## IconTexture: Interface\Icons\INV_Potion_54
 
+Parse.lua
 BestPotion.lua

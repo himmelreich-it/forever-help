@@ -1,0 +1,34 @@
+#!/bin/sh
+# Fetch or update Blizzard's Forever UI source (API docs and FrameXML) from
+# the Gethe/wow-ui-source mirror, branch "forever". It stays outside the repo.
+# Usage: addons/ui-source          fetch or update, print the path
+#        addons/ui-source --path   print the path only
+# Location: WOW_UI_SOURCE (environment or the repo's .env), default ~/.cache/wow-ui-source.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+env_file="$here/../.env"
+# In a git worktree .env lives only in the main checkout.
+if [ ! -f "$env_file" ]; then
+	env_file="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/../.env"
+fi
+if [ -z "${WOW_UI_SOURCE:-}" ] && [ -f "$env_file" ]; then
+	WOW_UI_SOURCE=$(sed -n 's/^WOW_UI_SOURCE=//p' "$env_file" | tail -n 1)
+fi
+dir=${WOW_UI_SOURCE:-$HOME/.cache/wow-ui-source}
+
+if [ "${1:-}" = "--path" ]; then
+	echo "$dir"
+	exit 0
+fi
+
+if [ -d "$dir/.git" ]; then
+	git -C "$dir" pull -q --ff-only
+else
+	mkdir -p "$(dirname "$dir")"
+	# Full tree (~55 MB): API docs alone miss the legacy globals and the
+	# Blizzard_Deprecated shims that addons/CLAUDE.md tells you to search.
+	git clone -q --depth 1 --branch forever \
+		https://github.com/Gethe/wow-ui-source.git "$dir"
+fi
+echo "Forever UI source $(cat "$dir/version.txt") at $dir"
