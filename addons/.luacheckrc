@@ -35,7 +35,7 @@ read_globals = {
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
 	"MAX_CHARACTER_MACROS",
 	-- Tinker Forever: all called by Blizzard's Forever UI code
-	"time", "date", "hooksecurefunc", "UnitName", "UnitFactionGroup",
+	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
 	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",
 	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "AuctionHouseFrame",

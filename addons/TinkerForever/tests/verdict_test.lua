@@ -142,6 +142,21 @@ v = V.compute(SILK, "Main-1", c)
 t.eq(v.craft.best.profit == v.craft.best.profit, true, "profit is a number")
 settings.learnPaybackCrafts = 10
 
+-- A held gem still drives the craft when the pricier bars must be bought.
+local GEM, BAR = 7, 8
+market[GEM], market[BAR] = 100, 5000
+local opt3 = {
+	recipeID = 902, name = "Ring", output = { itemID = GLOVES, quantity = 1 }, perCraft = 1,
+	reagents = { { itemID = GEM, quantity = 1 }, { itemID = BAR, quantity = 2 } },
+	crafters = { ["Main-1"] = { known = true } },
+}
+c = ctx({
+	chars = { ["Main-1"] = { name = "Main", holdings = { [GEM] = 3 } } },
+	craftOptions = function() return { opt3 } end,
+})
+v = V.compute(GEM, "Main-1", c)
+t.eq({ v.icon, v.craft.count }, { "craft", 3 }, "held reagent is the main one")
+
 t.eq(V.fmtRate(0.4), "0.4", "rate format")
 t.eq(V.fmtRate(2), "2", "rate format whole")
 

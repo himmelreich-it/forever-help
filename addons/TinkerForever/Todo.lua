@@ -57,11 +57,15 @@ local function planFor(holder)
 			local cr = v.craft
 			local e = cr.best
 			if cr.count > 0 then
+				local mail
 				if e.crafter ~= holder then
 					plan.mail[e.crafter] = plan.mail[e.crafter] or {}
-					table.insert(plan.mail[e.crafter], { itemID = id, count = cr.count, why = "to craft " .. e.opt.name })
+					mail = { itemID = id, count = cr.count, why = "to craft " .. e.opt.name }
+					table.insert(plan.mail[e.crafter], mail)
 				end
-				plan.craft[#plan.craft + 1] = { crafter = e.crafter, crafts = cr.crafts, e = e, itemID = id, holder = holder }
+				plan.craft[#plan.craft + 1] = {
+					crafter = e.crafter, crafts = cr.crafts, e = e, itemID = id, holder = holder, mail = mail,
+				}
 				if not e.known then
 					plan.learn[#plan.learn + 1] = { crafter = e.crafter, e = e }
 				end
@@ -88,7 +92,9 @@ function Todo.collect()
 	local learnItems = {}
 	local group, me = ns.Chars.group()
 	if not group or not ns.Engine.demandReady then
-		out.top[1] = { text = ns.Recipes.ready and "Working out the levelling routes..." or "Waiting for SkillUp's recipes..." }
+		local text = "Working out the levelling routes..."
+		if not ns.Recipes.ready and ns.Recipes.expected() then text = "Waiting for SkillUp's recipes..." end
+		out.top[1] = { text = text }
 		return out, learnItems
 	end
 	local keys = sortedIDs(group)
@@ -103,6 +109,32 @@ function Todo.collect()
 
 	local plans = {}
 	for _, key in ipairs(keys) do plans[key] = planFor(key) end
+	-- Each holder is capped at the output's sales on its own; share one cap per crafter and recipe
+	-- across holders (current character first), and trim the "to craft" mail to match.
+	local holders = { me }
+	for _, key in ipairs(keys) do
+		if key ~= me then holders[#holders + 1] = key end
+	end
+	local used = {}
+	for _, key in ipairs(holders) do
+		local kept = {}
+		for _, c in ipairs(plans[key].craft) do
+			local id = c.crafter .. ":" .. c.e.opt.recipeID
+			local left = (c.e.capCrafts or math.huge) - (used[id] or 0)
+			c.crafts = math.min(c.crafts, math.max(left, 0))
+			used[id] = (used[id] or 0) + c.crafts
+			if c.mail then c.mail.count = math.ceil(c.crafts * c.e.opt.perCraft - 1e-9) end
+			if c.crafts > 0 then kept[#kept + 1] = c end
+		end
+		plans[key].craft = kept
+		for to, items in pairs(plans[key].mail) do
+			local live = {}
+			for _, it in ipairs(items) do
+				if it.count > 0 then live[#live + 1] = it end
+			end
+			plans[key].mail[to] = #live > 0 and live or nil
+		end
+	end
 	local mine = plans[me]
 
 	for _, key in ipairs(sortedIDs(mine.mail)) do
@@ -135,7 +167,7 @@ function Todo.collect()
 					merged[rid] = m
 					order[#order + 1] = rid
 				end
-				m.crafts = math.min(m.crafts + c.crafts, c.e.capCrafts or math.huge)
+				m.crafts = m.crafts + c.crafts
 				if c.holder ~= me then m.from[#m.from + 1] = ns.Chars.displayName(c.holder) end
 			end
 		end
@@ -158,7 +190,7 @@ function Todo.collect()
 			if l.crafter == me and not seenLearn[rid] then
 				seenLearn[rid] = true
 				-- Crafts until the learn cost is earned back, from the profit before the learn share.
-				local gross = e.learnCost and e.profit + e.learnCost / ns.settings.learnPaybackCrafts
+				local gross = e.learnCost and e.profit + e.learnCost / math.max(1, ns.settings.learnPaybackCrafts)
 				local payback = gross and gross > 0 and math.ceil(e.learnCost / gross) or nil
 				out.learn[#out.learn + 1] = {
 					text = ("%s · %s · %s%s"):format(e.opt.name, e.learnSource or "?", ns.money(e.learnCost),

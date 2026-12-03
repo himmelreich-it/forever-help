@@ -43,9 +43,12 @@ local function buildCtx()
 	for key, c in pairs(group) do
 		chars[key] = { name = c.name or key, holdings = ns.Chars.holdings(c) }
 	end
-	-- Bound copies as last seen in the current character's bags and bank.
-	for id in pairs(group[me].boundBags or {}) do bound[id] = true end
-	for id in pairs(group[me].boundBank or {}) do bound[id] = true end
+	-- Item IDs with a bound copy anywhere in the group, as last scanned. Conservative: one bound
+	-- copy keeps every copy off the AH list.
+	for _, c in pairs(group) do
+		for id in pairs(c.boundBags or {}) do bound[id] = true end
+		for id in pairs(c.boundBank or {}) do bound[id] = true end
+	end
 	local price = ns.Price.functions(bound)
 	local values = ns.Values.new(price, ns.settings)
 	local c = {

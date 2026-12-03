@@ -66,12 +66,16 @@ function Tooltip.lines(v)
 	local spd = s.soldPerDay and (ns.Verdict.fmtRate(s.soldPerDay) .. "/day") or "?/day"
 	if s.count > 0 then
 		out[#out + 1] = line("Sell", ("%s each · %s · %s"):format(ns.money(s.value), spd, s.source or "?"))
-	elseif s.left > 0 or (v.count == 0 and s.value) then
+	elseif v.count == 0 then
+		if s.value and not s.reason then
+			out[#out + 1] = line("Sell", ("AH %s each · %s · %s"):format(ns.money(s.value), spd, s.source or "?"), true)
+		end
+	elseif s.left > 0 then
 		local what = s.action == "vendor" and ("vendor %s"):format(ns.money(s.vendor)) or "keep"
 		local detail = s.value and (" · AH %s · %s"):format(ns.money(s.value), spd) or ""
 		out[#out + 1] = line("Sell", ("%s: %s%s"):format(what, s.reason or "?", detail), true)
 	end
-	if c and not ns.Recipes.ready then
+	if c and not ns.Recipes.ready and ns.Recipes.expected() then
 		out[#out + 1] = line("", "recipes still loading", true)
 	end
 	return out

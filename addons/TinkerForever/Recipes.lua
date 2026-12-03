@@ -262,7 +262,7 @@ function Recipes.routeInput(key, char, skillLine)
 			local r = db[id]
 			if r.output and not makes[r.output.itemID] then
 				local trainAt = r.req and r.req.source == "trainer" and r.req.skill
-				if Recipes.knows(key, id) or (trainAt and trainAt <= p.rank + (p.bonus or 0)) then
+				if Recipes.knows(key, id) or (trainAt and trainAt <= p.rank) then
 					makes[r.output.itemID] = { reagents = r.reagents, quantity = r.output.quantity }
 				end
 			end

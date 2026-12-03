@@ -144,10 +144,17 @@ function Verdict.evaluate(opt, holder, itemID, ctx)
 		cost = cost + unit * r.quantity
 		share[r.itemID] = (share[r.itemID] or 0) + unit * r.quantity
 	end
-	-- The main reagent: the largest share of the cost (lowest ID on a tie). Only it drives a
-	-- craft, so thread or dye don't each claim the whole recipe's profit.
+	-- The main reagent: the largest share of the cost among reagents the group holds (lowest ID
+	-- on a tie), else among all. Only it drives a craft, so thread or dye don't each claim the
+	-- whole recipe's profit, and a held gem still counts when the bars must be bought.
+	local anyHeld = false
+	for id in pairs(share) do
+		if Verdict.groupHas(id, ctx) then anyHeld = true end
+	end
 	for id, c in pairs(share) do
-		if not e.main or c > share[e.main] or (c == share[e.main] and id < e.main) then e.main = id end
+		if not anyHeld or Verdict.groupHas(id, ctx) then
+			if not e.main or c > share[e.main] or (c == share[e.main] and id < e.main) then e.main = id end
+		end
 	end
 	local learn = 0
 	if not how.known then

@@ -34,8 +34,20 @@ function Chars.skillLine(name, reported)
 end
 local bankOpen = false
 
+-- SkillUp's key when it is loaded, so Knows(key, recipe) answers for the same character.
+-- Without it, the same format built here: "Name-Realm" on a named realm, else
+-- "Name Surname-ServerID" from the player GUID (Forever realms have no name).
 function Chars.key()
-	return ns.Deps.call("ForeverCore.CharacterKey")
+	if type(ns.Deps.get("ForeverCore.CharacterKey")) == "function" then
+		return ns.Deps.call("ForeverCore.CharacterKey")
+	end
+	local name, surname = UnitName("player")
+	local server = (UnitGUID("player") or ""):match("^Player%-(%d+)%-")
+	if not name or name == "" or not server then return nil end
+	local realm = GetNormalizedRealmName()
+	if realm and realm ~= "" then return name .. "-" .. realm end
+	if surname and surname ~= "" then name = name .. " " .. surname end
+	return name .. "-" .. server
 end
 
 -- Ruleset as Bagnon and TSM read it (Enum.GameRule.*Ruleset; verify with /tf check).
