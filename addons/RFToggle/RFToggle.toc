@@ -1,6 +1,6 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: RF Toggle
 ## Notes: One button that casts Righteous Fury, or cancels it if it's on. Use: /click RFToggleButton
-## Version: 0.1.0
+## Version: 0.1.1
 
 RFToggle.lua

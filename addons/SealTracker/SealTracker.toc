@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Seal Tracker
 ## Notes: Warns before your paladin Seal runs out: a big flash in combat, a small note out of combat. /seal
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: SealTrackerDB
 ## IconTexture: Interface\Icons\Spell_Holy_RighteousnessAura
 

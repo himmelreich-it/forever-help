@@ -25,7 +25,7 @@ ns.seal = nil -- { name, icon, spellID, expires (0 = never), predicted }
 
 
 local function isSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
+	return issecretvalue(v)
 end
 
 local function plain(v)
@@ -38,42 +38,26 @@ local function isSealName(name)
 end
 
 local function spellNameAndIcon(spellID)
-	if C_Spell and C_Spell.GetSpellName then
-		local ok, name = pcall(C_Spell.GetSpellName, spellID)
-		local okIcon, icon = pcall(C_Spell.GetSpellTexture, spellID)
-		return ok and plain(name) or nil, okIcon and plain(icon) or nil
-	end
-	if GetSpellInfo then
-		local name, _, icon = GetSpellInfo(spellID)
-		return plain(name), plain(icon)
-	end
+	local ok, name = pcall(C_Spell.GetSpellName, spellID)
+	local okIcon, icon = pcall(C_Spell.GetSpellTexture, spellID)
+	return ok and plain(name) or nil, okIcon and plain(icon) or nil
 end
 
 local function aurasSecretNow()
-	local fn = C_Secrets and C_Secrets.ShouldAurasBeSecret
-	if not fn then return false end
-	local ok, v = pcall(fn)
+	local ok, v = pcall(C_Secrets.ShouldAurasBeSecret)
 	return not ok or isSecret(v) or v == true
 end
 
 -- Returns readable, seal. readable = false means "can't see", not "no Seal".
 local function readSeal()
 	if aurasSecretNow() then return false end
-	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 	for i = 1, 80 do
-		local name, icon, duration, expires, spellID
-		if get then
-			local ok, a = pcall(get, "player", i, "HELPFUL")
-			if not ok or isSecret(a) then return false end
-			if type(a) ~= "table" then return true, nil end
-			name, icon = plain(a.name), plain(a.icon)
-			duration, expires, spellID = plain(a.duration), plain(a.expirationTime), plain(a.spellId)
-			if not name then return false end
-		else
-			local _
-			name, icon, _, _, duration, expires, _, _, _, spellID = UnitBuff("player", i)
-			if not name then return true, nil end
-		end
+		local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+		if not ok or isSecret(a) then return false end
+		if type(a) ~= "table" then return true, nil end
+		local name, icon = plain(a.name), plain(a.icon)
+		local duration, expires, spellID = plain(a.duration), plain(a.expirationTime), plain(a.spellId)
+		if not name then return false end
 		if isSealName(name) then
 			if spellID and duration and duration > 0 then
 				SealTrackerDB.durations[spellID] = duration
