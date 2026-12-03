@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline tests: runs every addons/<Name>/tests/*.lua under LuaJIT (Lua 5.1,
+# Offline tests: runs every addons/<Name>/tests/*_test.lua under LuaJIT (Lua 5.1,
 # like the game). Tests cover pure logic only; see addons/CLAUDE.md.
 # Usage: addons/test [AddonName ...]   (default: all of them)
 # Needs luajit (brew install luajit).
@@ -15,7 +15,7 @@ fi
 
 fail=0 ran=0
 for name in "$@"; do
-	for t in "$name"/tests/*.lua; do
+	for t in "$name"/tests/*_test.lua; do
 		[ -f "$t" ] || continue
 		ran=$((ran + 1))
 		if luajit -e "package.path='$here/?.lua;'..package.path" "$t"; then

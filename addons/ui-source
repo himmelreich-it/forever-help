@@ -22,11 +22,9 @@ if [ -d "$dir/.git" ]; then
 	git -C "$dir" pull -q --ff-only
 else
 	mkdir -p "$(dirname "$dir")"
-	git clone -q --depth 1 --branch forever --filter=blob:none --sparse \
+	# Full tree (~55 MB): API docs alone miss the legacy globals and the
+	# Blizzard_Deprecated shims that addons/CLAUDE.md tells you to search.
+	git clone -q --depth 1 --branch forever \
 		https://github.com/Gethe/wow-ui-source.git "$dir"
-	git -C "$dir" sparse-checkout set \
-		Interface/AddOns/Blizzard_APIDocumentationGenerated \
-		Interface/AddOns/Blizzard_FrameXMLBase \
-		Interface/AddOns/Blizzard_SharedXMLBase
 fi
 echo "Forever UI source $(cat "$dir/version.txt") at $dir"

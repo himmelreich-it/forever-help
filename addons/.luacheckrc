@@ -24,7 +24,8 @@ read_globals = {
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime",
-	-- Legacy globals: undocumented, used by Blizzard's own UI code
+	-- Legacy globals: undocumented; used by Blizzard's UI code, except
+	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",

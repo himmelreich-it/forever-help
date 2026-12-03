@@ -20,8 +20,8 @@ Every change runs these steps in order.
 
 1. **Look up every API before you use it** in the Forever UI source. Done when each new API name is found there and added to `read_globals` in `addons/.luacheckrc`.
    - `Interface/AddOns/Blizzard_APIDocumentationGenerated/` is the authority for namespaced APIs (`C_*`), events, enums and secret-value behaviour (`SecretArguments`, `C_Secrets`). Grep `Name = "<Function>"`.
-   - Undocumented legacy globals (`CreateFrame`, `CreateMacro`, …) count as present when Blizzard's own UI code calls them. A few long-standing ones (`wipe`, `GetMacroBody`) appear in neither; settle those with `/dump` in game.
-   - Old globals such as `UnitBuff`, `GetSpellInfo`, `GetContainerNumSlots` and `GetItemInfo` exist only as shims in `Blizzard_Deprecated`, loaded behind a CVar. Use the `C_*` API.
+   - Undocumented legacy globals (`CreateFrame`, `CreateMacro`, `wipe`, …) count as present when Blizzard's own UI code calls them. A few (`GetMacroIndexByName`, `GetMacroBody`) appear nowhere in the source; settle those with `/dump` in game.
+   - When a `C_*` function is documented, use it over the bare global it replaced (`C_Spell.GetSpellName`, not `GetSpellInfo`). Some bare globals survive only as shims: `UnitBuff`/`UnitAura` live in `Blizzard_Deprecated/Classic`, which loads only when the CVar `loadDeprecationFallbacks` is on.
    - Classic or retail knowledge is a lead. Mark anything unconfirmed with `(verify)` in a comment.
    - Call the one API the source confirms. A chain of "new API, else old global" fallbacks is a sign the lookup was skipped.
 2. **Write the code** following the rules below.
@@ -35,7 +35,7 @@ Every change runs these steps in order.
 
 ## Coding rules
 
-- **Namespace:** start each file with `local ADDON, ns = ...` and keep everything `local` or on `ns`. Globals are only for SavedVariables, `SLASH_*` / `SlashCmdList`, and frame names a macro needs (`/click RFToggleButton`); list each one under `globals` in `.luacheckrc`.
+- **Namespace:** start each file with `local ADDON, ns = ...` (`local _, ns = ...` when the name is unused, or luacheck flags it) and keep everything `local` or on `ns`. Globals are only for SavedVariables, `SLASH_*` / `SlashCmdList`, and frame names a macro needs (`/click RFToggleButton`); list each one under `globals` in `.luacheckrc`.
 - **Secret values:** Forever hides auras in combat; your own casts (`UNIT_SPELLCAST_SUCCEEDED`) stay readable. Read buffs out of combat and follow casts in combat. Wrap aura reads in `pcall`, test results with `issecretvalue`, and let a reader return "can't tell" (`nil`/`false`) distinct from "not there". `SealTracker/SealTracker.lua` is the reference.
 - **Combat lockdown:** macros, secure attributes and protected frames can't change while `InCombatLockdown()` is true. Set a dirty flag and do the work on `PLAYER_REGEN_ENABLED` (`BestPotion`, `RFToggle`).
 - **SavedVariables:** initialise in `ADDON_LOADED` for your own addon name and fill missing keys from a `defaults` table, so old saves keep working.
