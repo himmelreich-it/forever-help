@@ -38,6 +38,6 @@ read_globals = {
 	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
 	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",
-	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "AuctionHouseFrame",
+	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "BankFrame", "AuctionHouseFrame", "EventRegistry",
 	"MailFrame", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
 }

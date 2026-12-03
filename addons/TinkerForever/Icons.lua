@@ -83,6 +83,7 @@ end
 local function refreshBank()
 	for button in BankPanel:EnumerateValidItems() do
 		track(button, bankItem)
+		ns.Tooltip.watchBankButton(button)
 	end
 end
 

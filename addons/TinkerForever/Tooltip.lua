@@ -81,6 +81,13 @@ function Tooltip.lines(v)
 	return out
 end
 
+local function addLines(tooltip, lines)
+	tooltip:AddLine(ns.title, 0.4, 0.8, 1)
+	for _, l in ipairs(lines) do
+		tooltip:AddLine("  " .. l[1] .. "  " .. l[2])
+	end
+end
+
 local function onItem(tooltip, data)
 	if not ns.db or not data or issecretvalue(data) then return end
 	local id = data.id
@@ -90,13 +97,74 @@ local function onItem(tooltip, data)
 	if not v then return end
 	local lines = Tooltip.lines(v)
 	if #lines == 0 then return end
-	tooltip:AddLine(ns.title, 0.4, 0.8, 1)
-	for _, l in ipairs(lines) do
-		tooltip:AddLine("  " .. l[1] .. "  " .. l[2])
+	addLines(tooltip, lines)
+end
+
+-- BagPad fades Blizzard's tooltip on bag and bank slots and shows the item in its own detail panel,
+-- built from C_TooltipInfo data, so lines added to GameTooltip never show there. With BagPad our
+-- lines go into a tooltip of our own above the bags, shown while a slot has the mouse or the
+-- gamepad cursor. Bag slots report that through Blizzard's EventRegistry events (the ones BagPad
+-- itself listens to); bank slots through a post-hook on their OnEnter/OnLeave.
+local tip, tipOwner
+local watched = setmetatable({}, { __mode = "k" })
+
+local function hideTip(button)
+	if tip and (not button or tipOwner == button) then
+		tip:Hide()
+		tipOwner = nil
 	end
 end
 
+local function showTip(button, itemID, anchor)
+	hideTip()
+	local v = itemID and ns.Engine.verdict(itemID)
+	local lines = v and Tooltip.lines(v)
+	if not lines or #lines == 0 then return end
+	tip:SetOwner(UIParent, "ANCHOR_NONE")
+	tip:ClearAllPoints()
+	tip:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
+	addLines(tip, lines)
+	tip:Show()
+	tipOwner = button
+end
+
+local function onBagEnter(_, button)
+	local ok, err = pcall(function()
+		local info = C_Container.GetContainerItemInfo(button:GetBagID(), button:GetID())
+		local anchor = ContainerFrameCombinedBags:IsShown() and ContainerFrameCombinedBags or button:GetParent()
+		showTip(button, info and info.itemID, anchor)
+	end)
+	if not ok then ns.Deps.fail("bag tooltip", err) end
+end
+
+-- Called by Icons for each bank slot button it draws on.
+function Tooltip.watchBankButton(button)
+	if not tip or watched[button] then return end
+	watched[button] = true
+	button:HookScript("OnEnter", function(self)
+		local ok, err = pcall(function()
+			local info = C_Container.GetContainerItemInfo(self:GetBankTabID(), self:GetContainerSlotID())
+			showTip(self, info and info.itemID, BankFrame)
+		end)
+		if not ok then ns.Deps.fail("bank tooltip", err) end
+	end)
+	button:HookScript("OnLeave", hideTip)
+end
+
+local function startOwnTip()
+	if ns.Deps.bagAddon() ~= "BagPad" then return end
+	-- Created at login, never while the bags are open (BagPad's taint notes).
+	tip = CreateFrame("GameTooltip", "TinkerForeverTooltip", UIParent, "GameTooltipTemplate")
+	-- Closing the bags fires no ExitButton: hide with the slot.
+	tip:HookScript("OnUpdate", function()
+		if tipOwner and not tipOwner:IsVisible() then hideTip() end
+	end)
+	EventRegistry:RegisterCallback("ContainerFrameItemButton.EnterButton", onBagEnter, Tooltip)
+	EventRegistry:RegisterCallback("ContainerFrameItemButton.ExitButton", function(_, button) hideTip(button) end, Tooltip)
+end
+
 ns.part("tooltip", function()
+	startOwnTip()
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
 		local ok, err = pcall(onItem, tooltip, data)
 		if not ok then ns.Deps.fail("tooltip", err) end
