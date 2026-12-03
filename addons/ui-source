@@ -8,6 +8,10 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 env_file="$here/../.env"
+# In a git worktree .env lives only in the main checkout.
+if [ ! -f "$env_file" ]; then
+	env_file="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/../.env"
+fi
 if [ -z "${WOW_UI_SOURCE:-}" ] && [ -f "$env_file" ]; then
 	WOW_UI_SOURCE=$(sed -n 's/^WOW_UI_SOURCE=//p' "$env_file" | tail -n 1)
 fi
