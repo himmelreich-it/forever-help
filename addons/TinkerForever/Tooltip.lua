@@ -106,7 +106,9 @@ end
 -- gamepad cursor. Bag slots report that through Blizzard's EventRegistry events (the ones BagPad
 -- itself listens to); bank slots through a post-hook on their OnEnter/OnLeave.
 local tip, tipOwner
+local bankWin, syncedSlot, syncedItem, bankWanted -- BagPad bank window, see syncBank
 local watched = setmetatable({}, { __mode = "k" })
+local bagpadSlots = setmetatable({}, { __mode = "k" }) -- BagPad bank window slots we've shown the box for
 
 local function hideTip(button)
 	if tip and (not button or tipOwner == button) then
@@ -179,6 +181,8 @@ end
 -- the gamepad cursor is somewhere else, the slot has lost focus.
 local function stillFocused(button)
 	if not button:IsVisible() then return false end
+	-- BagPad's bank slots: the rule BagPad itself uses (see syncBank below).
+	if bagpadSlots[button] then return bankWanted() == button end
 	if GameTooltip:IsShown() and GameTooltip:GetOwner() ~= button then return false end
 	local nav = rawget(_G, "SmartNavigation")
 	local current = nav and nav.currentButton
@@ -207,6 +211,49 @@ function Tooltip.watchBankButton(button)
 		if not ok then ns.Deps.fail("bank tooltip", err) end
 	end)
 	button:HookScript("OnLeave", hideTip)
+end
+
+-- BagPad hides Blizzard's bank (alpha 0) and draws its own window, BagPadBankWindow, whose slots
+-- are plain frames carrying .element = { kind = "slot", bag, slot }. The box follows the slot
+-- BagPad itself would describe: the selected one, while the bank window has gamepad focus or the
+-- mouse is on that slot (BagPad's own HasFocus/Hovered rule). BagPad runs UpdateFocus every 0.1 s
+-- while the window is open, so a post-hook on it (plus SelectElement, for an instant response)
+-- keeps the box in step on open, focus changes, re-renders and deposits.
+bankWanted = function()
+	local e = bankWin and bankWin.selected
+	local slot = type(e) == "table" and e.kind == "slot" and e.frame
+	if not slot or not slot:IsVisible() then return nil end
+	local ok, focused = pcall(bankWin.HasFocus, bankWin)
+	if not (ok and focused) and not slot:IsMouseOver() then return nil end
+	return slot, e
+end
+
+local function syncBank()
+	local slot, e = bankWanted()
+	if not slot then
+		syncedSlot, syncedItem = nil, nil
+		if tipOwner and bagpadSlots[tipOwner] then hideTip() end
+		return
+	end
+	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+	local id = info and info.itemID
+	if syncedSlot == slot and syncedItem == id then return end
+	syncedSlot, syncedItem = slot, id
+	bagpadSlots[slot] = true
+	showTip(slot, id, bankWin.frame or slot:GetParent())
+end
+
+function Tooltip.watchBagPadBank(win)
+	if not tip then return end
+	bankWin = win
+	local function hook(name)
+		hooksecurefunc(win, name, function()
+			local ok, err = pcall(syncBank)
+			if not ok then ns.Deps.fail("BagPad bank tooltip", err) end
+		end)
+	end
+	hook("UpdateFocus")
+	hook("SelectElement")
 end
 
 local function startOwnTip()

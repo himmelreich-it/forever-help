@@ -2,7 +2,8 @@
 --
 -- Bagnon: a post-hook on Bagnon.Item.Update covers its bags, bank and offline characters.
 -- Blizzard bags and bank (what BagPad builds on): post-hooks on the container frames'
--- UpdateItems and on BankPanel's slot refresh.
+-- UpdateItems and on BankPanel's slot refresh. BagPad replaces the bank with a window of its own,
+-- hooked separately below.
 -- Taint rules from BagPad's notes: post-hooks only, no fields written onto Blizzard frames (our
 -- state lives in weak tables keyed by button), and textures only, no frames created in bag frames.
 
@@ -100,6 +101,36 @@ local function hookBlizzard()
 	end
 end
 
+-- BagPad's bank window ------------------------------------------------------------------
+-- BagPad hides Blizzard's bank and draws its own (BagPadBankWindow): slots are plain frames with
+-- .element = { kind = "slot", bag, slot }, refreshed by BankWindow:Render. Post-hooks on that
+-- addon table only; BagPad is an addon, so no taint concern.
+
+local function bagpadSlotItem(slot)
+	local e = slot.element
+	if type(e) ~= "table" or e.kind ~= "slot" then return nil end
+	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+	return info and info.itemID
+end
+
+local function hookBagPadBank()
+	local win = ns.Deps.get("BagPad.BankWindow")
+	if type(win) ~= "table" or type(win.Render) ~= "function" or type(win.UpdateFocus) ~= "function"
+		or type(win.SelectElement) ~= "function" or type(win.HasFocus) ~= "function" then
+		ns.Deps.note("bagpad bank", "BagPad.BankWindow not found: no icons or box on BagPad's bank window")
+		return
+	end
+	hooksecurefunc(win, "Render", function(self)
+		local ok, err = pcall(function()
+			for _, slot in ipairs(self.slots or {}) do
+				if type(slot.element) == "table" then track(slot, bagpadSlotItem) end
+			end
+		end)
+		if not ok then ns.Deps.fail("BagPad bank icons", err) end
+	end)
+	ns.Tooltip.watchBagPadBank(win)
+end
+
 -- Redraw every button we've seen when verdicts change.
 function Icons.refresh()
 	for button, getter in pairs(itemOf) do
@@ -111,6 +142,9 @@ function Icons.refresh()
 end
 
 ns.part("icons", function()
-	if not hookBagnon() then hookBlizzard() end
+	if not hookBagnon() then
+		hookBlizzard()
+		if ns.Deps.bagAddon() == "BagPad" then hookBagPadBank() end
+	end
 	ns.Engine.onUpdate(Icons.refresh)
 end)

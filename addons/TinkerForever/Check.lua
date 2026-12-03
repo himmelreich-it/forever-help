@@ -47,7 +47,8 @@ function Check.run()
 	p("4 bags:", D.bagAddon() or "Blizzard bags",
 		"| Bagnon.Item.Update:", yes(type(bagnon) == "table" and type(bagnon.Update) == "function"),
 		"| combined bags UpdateItems:", yes(ContainerFrameCombinedBags and ContainerFrameCombinedBags.UpdateItems ~= nil),
-		"| BankPanel:", yes(BankPanel and BankPanel.RefreshAllItemsForSelectedTab ~= nil))
+		"| BankPanel:", yes(BankPanel and BankPanel.RefreshAllItemsForSelectedTab ~= nil),
+		"| BagPad bank window:", yes(type(D.get("BagPad.BankWindow.UpdateFocus")) == "function"))
 
 	p("5 SkillUp:", yes(D.hasSkillUp()), "recipes loaded:", ns.Recipes.count, "ready:", yes(ns.Recipes.ready),
 		"chance bonus:", ns.Recipes.bonus)

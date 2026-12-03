@@ -9,7 +9,7 @@ local _, ns = ...
 local Todo = {}
 ns.Todo = Todo
 
-local WIDTH, HEIGHT, ROW = 480, 440, 16
+local WIDTH, HEIGHT, ROW = 620, 520, 20
 local SECTIONS = {
 	{ key = "top", title = "First" },
 	{ key = "mail", title = "Mail to alts" },
@@ -247,7 +247,7 @@ local function row(i)
 	if r then return r end
 	r = CreateFrame("Button", nil, child)
 	r:SetHeight(ROW)
-	r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	r.text:SetPoint("LEFT")
 	r.text:SetPoint("RIGHT")
 	r.text:SetJustifyH("LEFT")
