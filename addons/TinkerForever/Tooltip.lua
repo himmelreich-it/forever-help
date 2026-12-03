@@ -121,11 +121,27 @@ local function showTip(button, itemID, anchor)
 	local lines = v and Tooltip.lines(v)
 	if not lines or #lines == 0 then return end
 	tip:SetOwner(UIParent, "ANCHOR_NONE")
-	tip:ClearAllPoints()
-	tip:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
 	addLines(tip, lines)
 	tip:Show()
+	-- Below the bags, clear of BagPad's header buttons; above them when there's no room below.
+	tip:ClearAllPoints()
+	local need = (tip:GetHeight() + 8) * tip:GetEffectiveScale()
+	local bottom = (anchor:GetBottom() or 0) * anchor:GetEffectiveScale()
+	if bottom >= need then
+		tip:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+	else
+		tip:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
+	end
 	tipOwner = button
+end
+
+-- Whether the slot still has the mouse or the gamepad cursor. Moving the gamepad cursor off the
+-- item grid (to the bag buttons) doesn't always fire ExitButton, so this is checked as well.
+local function stillFocused(button)
+	if not button:IsVisible() then return false end
+	if button:IsMouseOver() then return true end
+	local nav = rawget(_G, "SmartNavigation")
+	return nav ~= nil and nav.currentButton == button
 end
 
 local function onBagEnter(_, button)
@@ -155,9 +171,13 @@ local function startOwnTip()
 	if ns.Deps.bagAddon() ~= "BagPad" then return end
 	-- Created at login, never while the bags are open (BagPad's taint notes).
 	tip = CreateFrame("GameTooltip", "TinkerForeverTooltip", UIParent, "GameTooltipTemplate")
-	-- Closing the bags fires no ExitButton: hide with the slot.
-	tip:HookScript("OnUpdate", function()
-		if tipOwner and not tipOwner:IsVisible() then hideTip() end
+	-- Closing the bags or moving the gamepad cursor away doesn't always fire ExitButton.
+	local elapsed = 0
+	tip:HookScript("OnUpdate", function(_, dt)
+		elapsed = elapsed + dt
+		if elapsed < 0.1 then return end
+		elapsed = 0
+		if tipOwner and not stillFocused(tipOwner) then hideTip() end
 	end)
 	EventRegistry:RegisterCallback("ContainerFrameItemButton.EnterButton", onBagEnter, Tooltip)
 	EventRegistry:RegisterCallback("ContainerFrameItemButton.ExitButton", function(_, button) hideTip(button) end, Tooltip)
