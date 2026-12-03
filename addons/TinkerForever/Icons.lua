@@ -116,7 +116,8 @@ end
 local function hookBagPadBank()
 	local win = ns.Deps.get("BagPad.BankWindow")
 	if type(win) ~= "table" or type(win.Render) ~= "function" or type(win.UpdateFocus) ~= "function"
-		or type(win.SelectElement) ~= "function" or type(win.HasFocus) ~= "function" then
+		or type(win.SelectElement) ~= "function" or type(win.HasFocus) ~= "function"
+		or type(win.Hovered) ~= "function" then
 		ns.Deps.note("bagpad bank", "BagPad.BankWindow not found: no icons or box on BagPad's bank window")
 		return
 	end

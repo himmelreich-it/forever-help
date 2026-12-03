@@ -112,6 +112,8 @@ local bagpadSlots = setmetatable({}, { __mode = "k" }) -- BagPad bank window slo
 
 local function hideTip(button)
 	if tip and (not button or tipOwner == button) then
+		-- A BagPad bank box that goes away must be shown again by the next sync.
+		if tipOwner and bagpadSlots[tipOwner] then syncedSlot, syncedItem = nil, nil end
 		tip:Hide()
 		tipOwner = nil
 	end
@@ -224,7 +226,11 @@ bankWanted = function()
 	local slot = type(e) == "table" and e.kind == "slot" and e.frame
 	if not slot or not slot:IsVisible() then return nil end
 	local ok, focused = pcall(bankWin.HasFocus, bankWin)
-	if not (ok and focused) and not slot:IsMouseOver() then return nil end
+	if not (ok and focused) then
+		-- BagPad's Hovered() checks mouse mode: in gamepad mode the hidden pointer may rest here.
+		local okH, hovered = pcall(bankWin.Hovered, bankWin)
+		if not (okH and hovered and slot:IsMouseOver()) then return nil end
+	end
 	return slot, e
 end
 
@@ -238,9 +244,11 @@ local function syncBank()
 	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
 	local id = info and info.itemID
 	if syncedSlot == slot and syncedItem == id then return end
-	syncedSlot, syncedItem = slot, id
 	bagpadSlots[slot] = true
 	showTip(slot, id, bankWin.frame or slot:GetParent())
+	-- After showTip, whose hideTip clears these. An item without lines stays synced, so it isn't
+	-- retried every tick.
+	syncedSlot, syncedItem = slot, id
 end
 
 function Tooltip.watchBagPadBank(win)
