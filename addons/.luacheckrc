@@ -20,7 +20,7 @@ read_globals = {
 	-- Lua extensions in the WoW client
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
-	"C_Container", "C_Item", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
+	"C_Container", "C_Item", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime",

@@ -43,9 +43,21 @@ local function tooltipLines(bag, slot)
 end
 
 -- { health = amount, mana = amount } for a potion, or false. Cached by item.
+-- At login item and spell data (the tooltip's "Use:" line, required level)
+-- is often not loaded yet; such items are requested, left out of the cache,
+-- and picked up again when GET_ITEM_INFO_RECEIVED / SPELL_DATA_LOAD_RESULT
+-- arrives. Items whose data fails to load are listed in `failed`.
 local cache = {}
+local waiting = false -- some item's data was requested and hasn't arrived
+local failed = {} -- itemID -> true when the client couldn't load it
 local function restores(itemID, bag, slot)
 	if cache[itemID] ~= nil then return cache[itemID] end
+	if failed[itemID] then return false end
+	if not C_Item.IsItemDataCachedByID(itemID) then
+		C_Item.RequestLoadItemDataByID(itemID)
+		waiting = true
+		return false
+	end
 	local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
 	if classID ~= CONSUMABLE then
 		cache[itemID] = false
@@ -53,8 +65,18 @@ local function restores(itemID, bag, slot)
 	end
 	local lines = tooltipLines(bag, slot)
 	local found = ns.ParseRestores(lines)
-	-- Item data not loaded yet: try again on the next bag update.
-	if not found and #lines == 0 then return false end
+	if not found then
+		local _, spellID = C_Item.GetItemSpell(itemID)
+		if #lines == 0 then
+			C_Item.RequestLoadItemDataByID(itemID)
+			waiting = true
+			return false
+		elseif spellID and not C_Spell.IsSpellDataCached(spellID) then
+			C_Spell.RequestLoadSpellData(spellID)
+			waiting = true
+			return false
+		end
+	end
 	cache[itemID] = found or false
 	return cache[itemID]
 end
@@ -105,6 +127,7 @@ local function update(verbose)
 		return
 	end
 	dirty = false
+	waiting = false
 	for _, m in ipairs(MACROS) do
 		local text, best = body(m)
 		local index = GetMacroIndexByName(m.name)
@@ -130,14 +153,39 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
-ev:SetScript("OnEvent", function(_, event)
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:RegisterEvent("SPELL_DATA_LOAD_RESULT")
+
+-- Events come in bursts (login, looting, item data arriving one by one), so
+-- the first one schedules an update a second later and the rest of the burst
+-- rides along. The delay also lets the macro list load after login before we
+-- look for our macros.
+local pending = false
+local function schedule()
+	if pending then return end
+	pending = true
+	C_Timer.After(1, function()
+		pending = false
+		update(false)
+	end)
+end
+
+ev:SetScript("OnEvent", function(_, event, id, success)
 	if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
-	update(false)
+	if event == "GET_ITEM_INFO_RECEIVED" or event == "SPELL_DATA_LOAD_RESULT" then
+		if not waiting then return end
+		if success == false then
+			if event == "GET_ITEM_INFO_RECEIVED" then failed[id] = true end
+			return -- a failed spell load is retried on the next bag update
+		end
+	end
+	schedule()
 end)
 
 SLASH_BESTPOTION1 = "/bestpotion"
 SlashCmdList.BESTPOTION = function()
 	wipe(cache)
+	wipe(failed)
 	if InCombatLockdown() then
 		print("Best Potion: in combat, will update when it ends.")
 		dirty = true
