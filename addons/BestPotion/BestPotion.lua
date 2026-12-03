@@ -21,6 +21,10 @@ local MAX_BODY = 255
 
 local CONSUMABLE = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or 0
 
+-- Forever moved the item globals into C_Item; keep the old names as a fallback.
+local ItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+
 local function numSlots(bag)
 	if C_Container and C_Container.GetContainerNumSlots then
 		return C_Container.GetContainerNumSlots(bag) or 0
@@ -66,7 +70,7 @@ end
 local cache = {}
 local function restores(itemID, bag, slot)
 	if cache[itemID] ~= nil then return cache[itemID] end
-	local _, _, _, _, _, classID = GetItemInfoInstant(itemID)
+	local _, _, _, _, _, classID = ItemInfoInstant(itemID)
 	if classID ~= CONSUMABLE then
 		cache[itemID] = false
 		return false
@@ -104,7 +108,7 @@ local function ranked(kind)
 			if id and not seen[id] then
 				seen[id] = true
 				local r = restores(id, bag, slot)
-				local minLevel = select(5, GetItemInfo(id)) or 0
+				local minLevel = select(5, ItemInfo(id)) or 0
 				if r and r[kind] and minLevel <= level then
 					list[#list + 1] = { id = id, amount = r[kind] }
 				end
@@ -154,7 +158,7 @@ local function update(verbose)
 			EditMacro(index, m.name, QUESTION_MARK, text)
 		end
 		if verbose then
-			local name = best and (GetItemInfo(best.id) or ("item " .. best.id)) or "none"
+			local name = best and (ItemInfo(best.id) or ("item " .. best.id)) or "none"
 			print(("Best Potion: %s -> %s%s"):format(m.name, name, best and (" (" .. best.amount .. ")") or ""))
 		end
 	end
