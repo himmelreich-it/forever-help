@@ -64,6 +64,13 @@ When asked about a dungeon or a set of quests:
 - A checklist per step, ticks saved in the browser.
 - Works in light and dark mode and at phone width.
 
+## Addons
+
+- Source lives in `addons/<Name>/`; edit there, never in the game folder. Install with `addons/install [Name]` (copies to `WOW_ADDONS_DIR` from `.env`).
+- A new addon needs a full client restart; changes to an installed one load on `/reload`.
+- Forever hides auras ("secret values") in combat, but your own casts (`UNIT_SPELLCAST_SUCCEEDED`) stay readable. Read buffs out of combat, follow casts in combat, and guard reads with `issecretvalue`.
+- No third-party libraries copied into the repo (licences); write small helpers instead.
+
 ## Gear advice
 
 - Compare like with like: one-hander vs one-hander, shield vs shield, two-hander vs two-hander.
