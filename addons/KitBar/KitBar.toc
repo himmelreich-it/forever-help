@@ -1,0 +1,10 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: KitBar
+## Notes: Hover a HealKit frame: a row of spell icons appears on it; click one to cast it on that player. /kitbar
+## Version: 0.1.0
+## RequiredDeps: HealKit
+## SavedVariables: KitBarDB
+## IconTexture: Interface\Icons\Spell_Holy_HolyBolt
+
+Parse.lua
+KitBar.lua
