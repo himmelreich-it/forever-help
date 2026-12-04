@@ -1,0 +1,8 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Pally Assist
+## Notes: In a group: Lay on Hands on a low tank, Blessing of Protection on a low healer, Blessing of Freedom on a rooted member. Click to cast.
+## Version: 0.1.0
+## SavedVariables: PallyAssistDB
+
+Logic.lua
+PallyAssist.lua
