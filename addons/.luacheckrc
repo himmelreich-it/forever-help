@@ -14,6 +14,7 @@ globals = {
 	"SLASH_RFTOGGLE1",
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
+	"SLASH_KITBAR1", "KitBarDB",
 }
 
 read_globals = {
@@ -31,4 +32,7 @@ read_globals = {
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
 	"MAX_CHARACTER_MACROS",
+	"hooksecurefunc",
+	-- Other addons
+	"HealKit",
 }
