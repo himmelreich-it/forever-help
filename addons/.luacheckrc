@@ -32,7 +32,7 @@ read_globals = {
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
-	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame",
+	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
 	"Settings", "MenuUtil",
 	"hooksecurefunc",
 	-- Other addons

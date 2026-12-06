@@ -3,6 +3,10 @@
 --   Click a slot for the picker: your spells by spellbook tab (ranks inside),
 --   your macros, Move left / right, Clear. Or drop a spell from the spellbook
 --   or a macro from the macro window onto it.
+--   Drag a slot to pick it up; dropping it on a filled slot puts that one in
+--   your hand, like action bars, so reordering is drag, drop, drop. Dropped
+--   anywhere else, it's gone from the bar. Not in a fight: the game blocks
+--   addons from putting a spell on the cursor then.
 -- Same picker idea as HealKit's click slots, so the two feel alike.
 
 local _, ns = ...
@@ -56,6 +60,11 @@ local function spellSlot(id)
 	return { kind = "spell", id = id, name = info.name, sub = (sub and sub ~= "") and sub or nil }
 end
 
+-- A spell slot we put on the cursor, and the spell ID the cursor then shows:
+-- dropped, it comes back as it was ("Highest rank" stays that, whatever rank
+-- the cursor holds).
+local held, heldID
+
 -- What the cursor holds, as a slot: a spell from the spellbook or a macro
 -- from the macro window.
 local function fromCursor()
@@ -65,16 +74,50 @@ local function fromCursor()
 		return name and { kind = "macro", name = name }
 	elseif kind == "spell" and spellID then
 		-- (verify) 4th return is the spell ID on Forever, as HealKit reads it
+		if held and spellID == heldID then return held end
 		return spellSlot(spellID)
 	end
 end
 
+-- A slot onto the game's cursor, as the spellbook or macro window would.
+-- Returns true when the cursor holds it.
+local function pickup(v)
+	if v.kind == "macro" then
+		local index = GetMacroIndexByName(v.name)
+		if index and index > 0 then PickupMacro(index) end
+	else
+		pcall(C_Spell.PickupSpell, v.id or v.name)
+		local kind, _, _, spellID = GetCursorInfo()
+		if kind == "spell" then held, heldID = v, spellID end
+	end
+	return GetCursorInfo() ~= nil
+end
+
+-- What the cursor holds into slot i; the slot's old content goes onto the
+-- cursor (out of combat), so a drop is also a swap.
 local function drop(i)
 	local v = fromCursor()
 	if not v then return false end
+	local old = cdb().slots[i]
+	if old and InCombatLockdown() then
+		-- old can't go onto the cursor in a fight: it would be lost
+		ns.print("swap slots after the fight; an empty slot works now.")
+		return true
+	end
 	ClearCursor()
+	held, heldID = nil, nil
 	set(i, v)
+	if old then pickup(old) end
 	return true
+end
+
+local function dragStart(s)
+	local v = cdb() and cdb().slots[s.index]
+	if not v or GetCursorInfo() then return end
+	if InCombatLockdown() then return ns.print("drag slots after the fight; Move left / right works now.") end
+	set(s.index, nil)
+	-- a spell you don't know or a deleted macro can't be picked up: it stays
+	if not pickup(v) then set(s.index, v) end
 end
 
 local function withIcon(icon, text)
@@ -184,6 +227,9 @@ local function onEnter(s)
 		GameTooltip:AddLine("Empty")
 		GameTooltip:AddLine("Click to pick a spell or macro, or drop one here.", 0.6, 0.6, 0.6, true)
 	end
+	if v then
+		GameTooltip:AddLine("Drag to move; drop on another slot to swap.", 0.6, 0.6, 0.6, true)
+	end
 	GameTooltip:Show()
 end
 
@@ -196,7 +242,8 @@ hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
 hint:SetWidth(STEP * ns.MAX_SLOTS)
 hint:SetJustifyH("LEFT")
 hint:SetText("Hover a HealKit frame and these show on it, left to right; click one to cast it on that player. "
-	.. "Click a slot to pick a spell or macro, or drop one from your spellbook or macro window. Empty slots are skipped.")
+	.. "Click a slot to pick a spell or macro, or drop one from your spellbook or macro window. Drag slots to reorder: "
+	.. "dropping on a filled slot picks that one up. Empty slots are skipped.")
 
 for i = 1, ns.MAX_SLOTS do
 	local s = CreateFrame("Button", nil, panel)
@@ -229,6 +276,8 @@ for i = 1, ns.MAX_SLOTS do
 		if not drop(self.index) then openMenu(self) end
 	end)
 	s:SetScript("OnReceiveDrag", function(self) drop(self.index) end)
+	s:RegisterForDrag("LeftButton")
+	s:SetScript("OnDragStart", dragStart)
 	s:SetScript("OnEnter", onEnter)
 	s:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	slots[i] = s
