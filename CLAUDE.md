@@ -51,7 +51,7 @@ When asked about a dungeon or a set of quests:
    - **Label each chain by the effort outside the dungeon**, not by its quest count. A chain whose only outside steps are pick-up, a short delivery on the way, or the turn-in is an **in-dungeon chain, one trip**; say so in its label and summary. Reserve "multi-zone chain" for chains with real work elsewhere (other zones, other dungeons, escorts). Never make a two-quest dungeon chain look like legwork to do before the run.
 4. **Never write "part 1 / part 2".** Use quest names.
 5. **Pick-up point, clearly marked:** NPC and location for every single quest and for the **first quest** of every chain.
-6. **Quest level next to every quest** (minimum level). Say when sources disagree or none gives one.
+6. **Quest level and minimum level next to every quest**, e.g. "lvl 40 (min 32)". Never give the minimum level alone. Call a quest "easy" only if its quest level is at most 2 above the character's. Say when sources disagree or none gives one.
    - **Shareable status next to every quest**: shareable, not shareable, or unknown. Warcraft Tavern's Forever dungeon quest guides list "Shareable: Yes/No" per quest; Method does not. Never guess; show "unknown" when no source says.
 7. **One overview map with every step in order**, plus a small map per chain. Pins numbered to the steps; a pin visited twice shows both numbers ("8·11").
 8. **A pick-up table:** quest, giver, location, route stop.
