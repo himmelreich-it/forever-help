@@ -64,6 +64,11 @@ for i = 1, ns.MAX_SLOTS do
 	icon:SetAllPoints()
 	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	b.icon = icon
+	-- the spell's cooldown: swipe and countdown numbers
+	local cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+	cd:SetAllPoints()
+	cd:SetHideCountdownNumbers(false)
+	b.cd = cd
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -145,6 +150,29 @@ local function entries()
 	return shown
 end
 
+-- The spell a macro's cooldown follows: the first candidate you know.
+local function macroSpell(body)
+	for _, name in ipairs(ns.MacroSpells(body)) do
+		if C_Spell.GetSpellInfo(name) then return name end
+	end
+end
+
+-- Cooldowns on the icons. Through a duration object, as HealKit does for
+-- auras: start and duration from C_Spell.GetSpellCooldown can be secret to
+-- addon code, and SetCooldown refuses secrets from tainted code. pcall: the
+-- Cooldown setters are marked protected (verify they work in combat on a
+-- child of a secure button). The global cooldown is left out.
+local function updateCooldowns()
+	for _, b in ipairs(buttons) do
+		local dur
+		if b.cdSpell then
+			local ok, d = pcall(C_Spell.GetSpellCooldownDuration, b.cdSpell, true)
+			dur = ok and d or nil
+		end
+		if not (dur and pcall(b.cd.SetCooldownFromDurationObject, b.cd, dur)) then b.cd:Clear() end
+	end
+end
+
 -- Icons only (allowed in combat; the spellbook may load after login).
 local function updateIcons()
 	for _, b in ipairs(buttons) do
@@ -184,10 +212,13 @@ local function apply()
 		bar:Hide() -- picks up the new size on the next hover
 	end
 	for i, b in ipairs(buttons) do
-		b.entry = list[i] and list[i].v
+		local e = list[i]
+		b.entry = e and e.v
 		b.label = b.entry and (b.entry.sub and (b.entry.name .. " (" .. b.entry.sub .. ")") or b.entry.name)
+		b.cdSpell = e and (e.spell or macroSpell(e.v.body)) or nil
 	end
 	updateIcons()
+	updateCooldowns()
 end
 ns.Apply = apply
 
@@ -218,6 +249,7 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("SPELLS_CHANGED")
 ev:RegisterEvent("UPDATE_MACROS")
+ev:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 ev:SetScript("OnEvent", function(_, event, arg)
 	if event == "ADDON_LOADED" and arg == ADDON then
 		HealKit_HoverDB = HealKit_HoverDB or {}
@@ -239,6 +271,8 @@ ev:SetScript("OnEvent", function(_, event, arg)
 			apply()
 			attach()
 		end
+	elseif event == "SPELL_UPDATE_COOLDOWN" then
+		updateCooldowns()
 	elseif event == "SPELLS_CHANGED" or event == "UPDATE_MACROS" then
 		-- new ranks change icons; a macro edit changes its text (apply skips
 		-- the secure work when nothing the bar uses changed)

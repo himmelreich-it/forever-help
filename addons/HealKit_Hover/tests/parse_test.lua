@@ -23,6 +23,16 @@ local full = { [10] = A }
 t.eq(ns.Move(full, 10, 1), false, "no slot right of 10")
 t.eq(full[10], A, "unchanged")
 
+t.eq(ns.MacroSpells("/cast Flash of Light"), { "Flash of Light" }, "plain cast")
+t.eq(ns.MacroSpells("#showtooltip Lay on Hands\n/stopcasting\n/cast Holy Light"), { "Lay on Hands", "Holy Light" }, "showtooltip first")
+t.eq(ns.MacroSpells("#showtooltip\n/cast [@focus,help] !Holy Light(Rank 3); Flash of Light"), { "Holy Light" }, "conditions, ! and rank")
+t.eq(ns.MacroSpells("/stopcasting\r\n/CAST Purify"), { "Purify" }, "second line, CRLF, any case")
+t.eq(ns.MacroSpells("#showtooltip 13\n/use 13\n/cast Divine Favor"), { "Divine Favor" }, "gear slots skipped")
+t.eq(ns.MacroSpells("/cast [nomod] ; Flash of Light"), { "Flash of Light" }, "empty first option")
+t.eq(ns.MacroSpells("/use Major Healing Potion\n/cast Holy Light"), { "Major Healing Potion", "Holy Light" }, "/use counts")
+t.eq(ns.MacroSpells("/say hi"), {}, "no cast")
+t.eq(ns.MacroSpells(nil), {}, "no body")
+
 t.eq({ ns.ParseSize("auto") }, { 0, 0 }, "auto")
 t.eq({ ns.ParseSize(" AUTO ") }, { 0, 0 }, "auto any case")
 t.eq({ ns.ParseSize("30") }, { 30, 30 }, "square")

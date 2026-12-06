@@ -32,6 +32,36 @@ function ns.Move(slots, i, dir)
 	return true
 end
 
+-- The spells a macro's cooldown may follow, best guess first: the name
+-- after "#showtooltip", then the first spell of each /cast or /use line
+-- (conditions, "!" and a rank in brackets stripped, first non-empty option:
+-- "/cast [@focus] !Holy Light(Rank 3)" -> "Holy Light"). Numbers (gear
+-- slots, "/use 13") are skipped. The caller takes the first one that is a
+-- spell, so an item named by #showtooltip falls through to the /cast.
+-- English commands only.
+local function firstOption(args)
+	for part in (args .. ";"):gmatch("(.-);") do
+		local name = trim((part:gsub("%[.-%]", ""))):gsub("^!", ""):gsub("%s*%(.-%)$", "")
+		if name ~= "" and not name:match("^%d+$") then return name end
+	end
+end
+
+function ns.MacroSpells(body)
+	local tip, casts = nil, {}
+	for line in ((body or "") .. "\n"):gmatch("(.-)\r?\n") do
+		line = trim(line)
+		local t = line:match("^#showtooltip%s+(.+)$")
+		if t and not tip then tip = firstOption(t) end
+		local word, args = line:match("^(/%S+)%s*(.*)$")
+		word = word and word:lower()
+		if word == "/cast" or word == "/spell" or word == "/use" then
+			casts[#casts + 1] = firstOption(args)
+		end
+	end
+	if tip then table.insert(casts, 1, tip) end
+	return casts
+end
+
 -- Icon size: "auto" -> 0, 0 (fill the frame's width, square icons);
 -- "30" -> 30, 30; "30 24" -> 30, 24. Returns nil for anything else.
 function ns.ParseSize(text)
