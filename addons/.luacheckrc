@@ -14,24 +14,26 @@ globals = {
 	"SLASH_RFTOGGLE1",
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
-	"SLASH_KITBAR1", "KitBarDB",
+	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
 }
 
 read_globals = {
 	-- Lua extensions in the WoW client
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
-	"C_Container", "C_Item", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
+	"C_Container", "C_Item", "C_SpellBook", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
 	"Enum",
 	"issecretvalue",
-	"InCombatLockdown", "GetTime",
+	"InCombatLockdown", "GetTime", "IsLoggedIn",
+	"GetCursorInfo", "ClearCursor", "Constants",
 	-- Legacy globals: undocumented; used by Blizzard's UI code, except
 	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
-	"MAX_CHARACTER_MACROS",
+	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame",
+	"Settings", "MenuUtil",
 	"hooksecurefunc",
 	-- Other addons
 	"HealKit",
