@@ -1,0 +1,280 @@
+-- HealKit Hover: hover a HealKit unit frame and a row of spell icons appears along
+-- its bottom edge; click an icon to cast that spell or macro on that player.
+-- Works the same in and out of combat. Set the slots in Options > AddOns >
+-- HealKit Hover (/hkhover opens it); /hkhover size and /hkhover offset set
+-- the icons.
+--
+-- Why it is built this way:
+-- - One shared bar, not one per frame. HealKit makes ~90 fixed secure frames
+--   (HealKitParty1-5, HealKitRaid1-40, pets, target) at login; a secure OnEnter
+--   wrap on each moves the bar there, sets the unit on the icons and shows it.
+--   Secure snippets may show, move and resize protected frames in combat.
+-- - The unit is read from the HealKit frame at hover time, so it always matches
+--   what HealKit shows.
+-- - Autohide (0.3 s after the cursor leaves both the frame and the bar) is the
+--   client's own secure autohide, so it works in combat too.
+-- - A click on a dead or missing player is dropped: HealKit notes a spell sent
+--   at a dead player lands on you with Self Cast on Auto (e.g. Lay on Hands).
+--   So a resurrection on the bar does nothing.
+-- - Spells by name cast the highest rank you know (verify); a picked rank is
+--   cast by its spell ID.
+-- - Macros: HealKit's own aiming (HealKit:MacroText) adds "@unit" to every
+--   un-aimed /cast; the hover snippet fills in the unit. Mouseover can fall back
+--   to you or your target on Forever (HealKit), so it isn't used. A macro
+--   HealKit can't read is left off the bar: run raw, it would hit your target.
+-- - Slots are per character (other classes have other spells); icon size and
+--   offset are account-wide.
+-- - Secure attributes can't change in combat: slot and size changes, and
+--   wrapping frames, wait for PLAYER_REGEN_ENABLED.
+
+local ADDON, ns = ...
+
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local DELAY = 0.3
+
+local defaults = {
+	width = 0, -- icon width; 0 = fill the frame's width
+	height = 0, -- icon height; 0 = same as the width
+	offset = 2, -- bar's distance above the frame's bottom edge
+}
+
+local db, cdb
+local dirty = false
+
+-- The bar: a secure header that also owns the hover snippets.
+local bar = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+bar:SetFrameStrata("HIGH")
+bar:SetSize(1, 1)
+bar:Hide()
+
+local buttons = {}
+for i = 1, ns.MAX_SLOTS do
+	local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
+	b:SetSize(20, 20)
+	if i == 1 then
+		b:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
+	else
+		b:SetPoint("LEFT", buttons[i - 1], "RIGHT")
+	end
+	-- act on the press, like HealKit's own frames
+	b:RegisterForClicks("AnyDown")
+	b:SetAttribute("useOnKeyDown", true)
+	b:SetAttribute("unit", "player")
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints()
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.icon = icon
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(self.label or "")
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function(self)
+		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+	end)
+	bar:SetFrameRef("b" .. i, b)
+	buttons[i] = b
+end
+
+-- Keep handles to the bar and its icons in the header's environment.
+bar:Execute([[
+	BAR = self
+	BTN = newtable()
+	for i = 1, ]] .. ns.MAX_SLOTS .. [[ do BTN[i] = self:GetFrameRef("b" .. i) end
+]])
+
+local ENTER, HIDE, CLICK = ns.ENTER, ns.HIDE, ns.CLICK
+
+for _, b in ipairs(buttons) do
+	bar:WrapScript(b, "OnClick", CLICK)
+end
+
+local function print_(msg)
+	print("|cff66ccffHealKit Hover|r: " .. msg)
+end
+ns.print = print_
+
+-- A slot's icon and label, for the bar and the options panel.
+function ns.Describe(v)
+	if not v then return nil, nil end
+	if v.kind == "macro" then
+		if not GetMacroInfo(v.name) then return QUESTION, v.name end
+		return HealKit:MacroIcon(v.name), v.name
+	end
+	return C_Spell.GetSpellTexture(v.id or v.name) or QUESTION, v.name
+end
+
+-- A macro renamed in the macro window: the one macro with the text it had
+-- when last read, or nil (deleted, or two copies).
+local function renamedTo(body)
+	local numAccount, numChar = GetNumMacros()
+	local first = Constants.MacroConsts.MAX_ACCOUNT_MACROS + 1
+	local found, count = nil, 0
+	for _, range in ipairs({ { 1, numAccount }, { first, first + numChar - 1 } }) do
+		for i = range[1], range[2] do
+			local name, _, b = GetMacroInfo(i)
+			if name and b == body then found, count = name, count + 1 end
+		end
+	end
+	return count == 1 and found or nil
+end
+
+-- The macro text with ns.UNIT_MARK where the player goes, or nil (deleted, or
+-- HealKit can't read it). Follows a rename; remembers the text for that.
+local function macroTemplate(v)
+	if not GetMacroInfo(v.name) and v.body then v.name = renamedTo(v.body) or v.name end
+	local _, _, body = GetMacroInfo(v.name)
+	if not body or not (HealKit and HealKit.MacroText) then return nil end
+	v.body = body
+	return HealKit:MacroText(v.name, ns.UNIT_MARK)
+end
+
+-- What the bar shows: the filled slots that can run, left to right.
+local shown = {}
+local function entries()
+	wipe(shown)
+	for _, v in ipairs(ns.Compact(cdb and cdb.slots)) do
+		if v.kind == "macro" then
+			local t = macroTemplate(v)
+			if t then shown[#shown + 1] = { v = v, macro = t } end
+		elseif v.kind == "spell" then
+			shown[#shown + 1] = { v = v, spell = v.id or v.name }
+		end
+	end
+	return shown
+end
+
+-- Icons only (allowed in combat; the spellbook may load after login).
+local function updateIcons()
+	for _, b in ipairs(buttons) do
+		if b.entry then b.icon:SetTexture((ns.Describe(b.entry))) end
+	end
+end
+
+-- Slots, sizes and offset onto the secure frames. Out of combat only.
+-- Skipped when nothing changed (SPELLS_CHANGED and UPDATE_MACROS fire often,
+-- and a change hides the bar).
+local last
+local function apply()
+	if not db or not cdb then return end
+	if InCombatLockdown() then
+		dirty = true
+		return
+	end
+	local list = entries()
+	local sig = { db.width, db.height, db.offset }
+	for _, e in ipairs(list) do sig[#sig + 1] = tostring(e.spell or e.macro) end
+	sig = table.concat(sig, "\0")
+	if sig ~= last then
+		last = sig
+		for i, b in ipairs(buttons) do
+			local e = list[i]
+			b:SetAttribute("type", e and (e.macro and "macro" or "spell") or nil)
+			b:SetAttribute("spell", e and e.spell or nil)
+			b:SetAttribute("kb-macro", e and e.macro or nil)
+			b:SetAttribute("macrotext", nil)
+			b:SetShown(e ~= nil)
+		end
+		bar:SetAttribute("kb-count", #list)
+		bar:SetAttribute("kb-w", db.width)
+		bar:SetAttribute("kb-h", db.height)
+		bar:SetAttribute("kb-y", db.offset)
+		bar:SetAttribute("kb-delay", DELAY)
+		bar:Hide() -- picks up the new size on the next hover
+	end
+	for i, b in ipairs(buttons) do
+		b.entry = list[i] and list[i].v
+		b.label = b.entry and (b.entry.sub and (b.entry.name .. " (" .. b.entry.sub .. ")") or b.entry.name)
+	end
+	updateIcons()
+end
+ns.Apply = apply
+
+-- Wrap every real HealKit frame once. Out of combat only.
+local wrapped = {}
+local function attach()
+	if InCombatLockdown() then
+		dirty = true
+		return
+	end
+	local cells = HealKit and HealKit.cells
+	if not cells then return end
+	for _, cell in ipairs(cells) do
+		if not cell.fake and not wrapped[cell] then
+			bar:WrapScript(cell, "OnEnter", ENTER)
+			bar:WrapScript(cell, "OnHide", HIDE)
+			wrapped[cell] = true
+		end
+	end
+end
+
+-- HealKit builds its frames at login, or after combat on a /reload in combat
+if HealKit and HealKit.CreateFrames then hooksecurefunc(HealKit, "CreateFrames", attach) end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("SPELLS_CHANGED")
+ev:RegisterEvent("UPDATE_MACROS")
+ev:SetScript("OnEvent", function(_, event, arg)
+	if event == "ADDON_LOADED" and arg == ADDON then
+		HealKit_HoverDB = HealKit_HoverDB or {}
+		db = HealKit_HoverDB
+		for k, v in pairs(defaults) do
+			if db[k] == nil then db[k] = v end
+		end
+		HealKit_HoverCharDB = HealKit_HoverCharDB or {}
+		cdb = HealKit_HoverCharDB
+		cdb.slots = cdb.slots or {}
+		-- the bar is built at PLAYER_LOGIN: HealKit reads macros through the
+		-- spellbook (self-only spells stay unaimed), which isn't ready yet
+	elseif event == "PLAYER_LOGIN" then
+		attach()
+		apply()
+	elseif event == "PLAYER_REGEN_ENABLED" then
+		if dirty then
+			dirty = false
+			apply()
+			attach()
+		end
+	elseif event == "SPELLS_CHANGED" or event == "UPDATE_MACROS" then
+		-- new ranks change icons; a macro edit changes its text (apply skips
+		-- the secure work when nothing the bar uses changed)
+		if IsLoggedIn() then apply() end
+	end
+end)
+
+local function show()
+	local size = db.width > 0 and (db.width .. " x " .. db.height) or "auto (fill the frame's width)"
+	print_("icon size: " .. size .. "; offset: " .. db.offset)
+	print_("/hkhover opens the options | /hkhover size W [H] | /hkhover size auto | /hkhover offset Y | /hkhover reset (size and offset)")
+end
+
+SLASH_HKHOVER1 = "/hkhover"
+SlashCmdList.HKHOVER = function(msg)
+	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = cmd:lower()
+	if cmd == "" then
+		-- (verify) the Settings panel may be blocked in combat
+		if InCombatLockdown() then return print_("options open after the fight.") end
+		return ns.OpenOptions()
+	end
+	if cmd == "size" then
+		local w, h = ns.ParseSize(rest)
+		if not w then return print_("size: a width, a width and height, or auto") end
+		db.width, db.height = w, h
+	elseif cmd == "offset" then
+		local y = ns.ParseNumber(rest)
+		if not y then return print_("offset: a number") end
+		db.offset = y
+	elseif cmd == "reset" then
+		for k, v in pairs(defaults) do db[k] = v end
+	else
+		return show()
+	end
+	if InCombatLockdown() then print_("saved; the bar changes after the fight.") end
+	apply()
+	show()
+end

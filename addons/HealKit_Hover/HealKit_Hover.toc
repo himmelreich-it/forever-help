@@ -1,0 +1,14 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: HealKit Hover
+## Category: Forever Help
+## Notes: Hover a HealKit frame: a row of spells and macros appears on it; click one to cast it on that player. Set it up in Options > AddOns > HealKit Hover.
+## Version: 0.3.1
+## RequiredDeps: HealKit
+## SavedVariables: HealKit_HoverDB
+## SavedVariablesPerCharacter: HealKit_HoverCharDB
+## IconTexture: Interface\Icons\Spell_Holy_HolyBolt
+
+Parse.lua
+Snippets.lua
+HealKit_Hover.lua
+Options.lua

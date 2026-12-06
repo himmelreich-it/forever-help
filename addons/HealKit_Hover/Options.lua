@@ -1,0 +1,246 @@
+-- HealKit Hover's page in Options > AddOns: a row of ten slots, filled left to right
+-- onto the bar (empty slots are skipped).
+--   Click a slot for the picker: your spells by spellbook tab (ranks inside),
+--   your macros, Move left / right, Clear. Or drop a spell from the spellbook
+--   or a macro from the macro window onto it.
+-- Same picker idea as HealKit's click slots, so the two feel alike.
+
+local _, ns = ...
+
+local SLOT = 40
+local STEP = 62 -- slot plus room for its name underneath
+local LEFT = 16
+
+local panel = CreateFrame("Frame")
+panel:Hide()
+local category = Settings.RegisterCanvasLayoutCategory(panel, "HealKit Hover")
+Settings.RegisterAddOnCategory(category)
+
+function ns.OpenOptions()
+	Settings.OpenToCategory(category:GetID())
+end
+
+local slots = {}
+
+local function cdb() return HealKit_HoverCharDB end
+
+local function refresh()
+	if not cdb() then return end
+	for i, s in ipairs(slots) do
+		local v = cdb().slots[i]
+		local icon, name = ns.Describe(v)
+		s.icon:SetTexture(icon)
+		s.icon:SetShown(v ~= nil)
+		local missing = v and v.kind == "macro" and not GetMacroInfo(v.name)
+		s.name:SetText(name and (missing and ("|cffff6040" .. name .. "|r") or name) or "|cff808080Empty|r")
+		s.sub:SetText(v and (v.sub or (v.kind == "macro" and "Macro") or "") or "")
+	end
+end
+panel.OnRefresh = refresh
+panel:SetScript("OnShow", refresh)
+
+local function set(i, v)
+	cdb().slots[i] = v
+	ns.Apply()
+	refresh()
+end
+
+-- A spell ID as a slot: your best rank keeps the name (follows new ranks),
+-- a lower rank stays that rank.
+local function spellSlot(id)
+	local info = C_Spell.GetSpellInfo(id)
+	if not info then return nil end
+	local best = C_Spell.GetSpellInfo(info.name)
+	if best and best.spellID == id then return { kind = "spell", name = info.name } end
+	local sub = C_Spell.GetSpellSubtext(id)
+	return { kind = "spell", id = id, name = info.name, sub = (sub and sub ~= "") and sub or nil }
+end
+
+-- What the cursor holds, as a slot: a spell from the spellbook or a macro
+-- from the macro window.
+local function fromCursor()
+	local kind, a, _, spellID = GetCursorInfo()
+	if kind == "macro" then
+		local name = GetMacroInfo(a)
+		return name and { kind = "macro", name = name }
+	elseif kind == "spell" and spellID then
+		-- (verify) 4th return is the spell ID on Forever, as HealKit reads it
+		return spellSlot(spellID)
+	end
+end
+
+local function drop(i)
+	local v = fromCursor()
+	if not v then return false end
+	ClearCursor()
+	set(i, v)
+	return true
+end
+
+local function withIcon(icon, text)
+	return icon and ("|T" .. icon .. ":16:16|t " .. text) or text
+end
+
+-- Your spellbook by tab: active spells that can land on a friend (heals,
+-- buffs, no-target spells); harm-only spells are left out, like HealKit's
+-- Healing tab.
+local function addSpells(root, i)
+	local bank = Enum.SpellBookSpellBank.Player
+	for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+		local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+		if info and not info.shouldHide then
+			local list, byName = {}, {}
+			for idx = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+				local item = C_SpellBook.GetSpellBookItemInfo(idx, bank)
+				local id = item and item.spellID
+				if id and not item.isPassive and item.itemType == Enum.SpellBookItemType.Spell
+					and not (C_Spell.IsSpellHarmful(id) and not C_Spell.IsSpellHelpful(id)) then
+					local e = byName[item.name]
+					if not e then
+						e = { name = item.name, ranks = {} }
+						byName[item.name] = e
+						list[#list + 1] = e
+					end
+					e.ranks[#e.ranks + 1] = { id = id, sub = item.subName, icon = item.iconID }
+				end
+			end
+			if #list > 0 then
+				local tab = root:CreateButton(withIcon(info.iconID, info.name))
+				for _, e in ipairs(list) do
+					local top = e.ranks[#e.ranks]
+					local highest = { kind = "spell", name = e.name }
+					if #e.ranks == 1 then
+						tab:CreateButton(withIcon(top.icon, e.name), function() set(i, highest) end)
+					else
+						local sp = tab:CreateButton(withIcon(top.icon, e.name))
+						sp:CreateButton("Highest rank", function() set(i, highest) end)
+						sp:CreateDivider()
+						for n, r in ipairs(e.ranks) do
+							local label = (r.sub and r.sub ~= "") and r.sub or ("Rank " .. n)
+							sp:CreateButton(label, function() set(i, spellSlot(r.id)) end)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Your macros, account-wide first then this character's, as in the macro window.
+local function addMacros(root, i)
+	local menu = root:CreateButton("Macros")
+	local numAccount, numChar = GetNumMacros()
+	local first = Constants.MacroConsts.MAX_ACCOUNT_MACROS + 1
+	local any = false
+	local function add(index)
+		local name, icon = GetMacroInfo(index)
+		if not name then return end
+		any = true
+		menu:CreateButton(withIcon(icon, name), function() set(i, { kind = "macro", name = name }) end)
+	end
+	for index = 1, numAccount do add(index) end
+	for index = first, first + numChar - 1 do add(index) end
+	if not any then menu:CreateTitle("No macros yet") end
+	menu:CreateDivider()
+	menu:CreateButton("Open the macro window", function() ShowMacroFrame() end)
+end
+
+local function openMenu(s)
+	local i = s.index
+	MenuUtil.CreateContextMenu(s, function(_, root)
+		root:CreateTitle("Slot " .. i)
+		addSpells(root, i)
+		root:CreateDivider()
+		addMacros(root, i)
+		if cdb().slots[i] then
+			root:CreateDivider()
+			if i > 1 then root:CreateButton("Move left", function() ns.Move(cdb().slots, i, -1) ns.Apply() refresh() end) end
+			if i < ns.MAX_SLOTS then
+				root:CreateButton("Move right", function() ns.Move(cdb().slots, i, 1) ns.Apply() refresh() end)
+			end
+			root:CreateButton("Clear", function() set(i, nil) end)
+		end
+	end)
+end
+
+local function onEnter(s)
+	local v = cdb() and cdb().slots[s.index]
+	GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+	if v and v.kind == "spell" then
+		local info = C_Spell.GetSpellInfo(v.id or v.name)
+		if info then GameTooltip:SetSpellByID(info.spellID) else GameTooltip:AddLine(v.name .. ": not in your spellbook") end
+	elseif v then
+		GameTooltip:AddLine(v.name)
+		local _, _, body = GetMacroInfo(v.name)
+		if body then
+			GameTooltip:AddLine("Each /cast goes to the player you hover.", 0.43, 0.83, 0.43, true)
+			for line in (body .. "\n"):gmatch("(.-)\r?\n") do
+				if line ~= "" then GameTooltip:AddLine(line, 0.6, 0.6, 0.6, true) end
+			end
+		else
+			GameTooltip:AddLine("This macro no longer exists: pick another one.", 1, 0.5, 0.25, true)
+		end
+	else
+		GameTooltip:AddLine("Empty")
+		GameTooltip:AddLine("Click to pick a spell or macro, or drop one here.", 0.6, 0.6, 0.6, true)
+	end
+	GameTooltip:Show()
+end
+
+local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOPLEFT", LEFT, -16)
+title:SetText("HealKit Hover")
+
+local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+hint:SetWidth(STEP * ns.MAX_SLOTS)
+hint:SetJustifyH("LEFT")
+hint:SetText("Hover a HealKit frame and these show on it, left to right; click one to cast it on that player. "
+	.. "Click a slot to pick a spell or macro, or drop one from your spellbook or macro window. Empty slots are skipped.")
+
+for i = 1, ns.MAX_SLOTS do
+	local s = CreateFrame("Button", nil, panel)
+	s.index = i
+	s:SetSize(SLOT, SLOT)
+	s:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", (i - 1) * STEP + (STEP - SLOT) / 2, -20)
+	local bg = s:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0, 0, 0, 0.5)
+	local border = s:CreateTexture(nil, "BORDER")
+	border:SetPoint("TOPLEFT", -1, 1)
+	border:SetPoint("BOTTOMRIGHT", 1, -1)
+	border:SetColorTexture(0.4, 0.4, 0.4, 0.8)
+	bg:SetDrawLayer("BACKGROUND", 1)
+	s.icon = s:CreateTexture(nil, "ARTWORK")
+	s.icon:SetAllPoints()
+	s.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	s:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	s.name = s:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	s.name:SetPoint("TOP", s, "BOTTOM", 0, -4)
+	s.name:SetWidth(STEP - 4)
+	s.name:SetWordWrap(true)
+	s.name:SetMaxLines(2)
+	s.sub = s:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	s.sub:SetPoint("TOP", s.name, "BOTTOM", 0, -1)
+	s.sub:SetWidth(STEP - 4)
+	s.sub:SetWordWrap(false)
+	s:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	s:SetScript("OnClick", function(self)
+		if not drop(self.index) then openMenu(self) end
+	end)
+	s:SetScript("OnReceiveDrag", function(self) drop(self.index) end)
+	s:SetScript("OnEnter", onEnter)
+	s:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	slots[i] = s
+end
+
+local notes = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+notes:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -20 - SLOT - 52)
+notes:SetWidth(STEP * ns.MAX_SLOTS)
+notes:SetJustifyH("LEFT")
+notes:SetSpacing(3)
+notes:SetText("Saved per character. Changes made in a fight reach the bar when it ends.\n"
+	.. "Macros: HealKit aims each /cast at the player you hover, as on its own clicks. A renamed macro is followed; "
+	.. "a deleted one is left off the bar.\n"
+	.. "Clicks on a dead player do nothing, so resurrections don't work from the bar.\n"
+	.. "Icon size and position: /hkhover size W [H], /hkhover size auto, /hkhover offset Y.")
