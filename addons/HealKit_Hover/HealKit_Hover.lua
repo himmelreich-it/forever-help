@@ -70,9 +70,19 @@ for i = 1, ns.MAX_SLOTS do
 	cd:SetHideCountdownNumbers(false)
 	b.cd = cd
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	-- The spell's own tooltip (rank, cost, cast time, description); for a
+	-- macro, the tooltip of its spell (at the rank it casts), plus its name.
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(self.label or "")
+		local info = self.tipSpell and C_Spell.GetSpellInfo(self.tipSpell)
+		if info then
+			GameTooltip:SetSpellByID(info.spellID)
+			if self.entry and self.entry.kind == "macro" then
+				GameTooltip:AddLine("Macro: " .. self.entry.name, 0.43, 0.83, 0.43)
+			end
+		else
+			GameTooltip:SetText(self.label or "")
+		end
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -151,8 +161,9 @@ local function entries()
 end
 
 -- The spell a macro's cooldown follows: the first candidate you know.
-local function macroSpell(body)
-	for _, name in ipairs(ns.MacroSpells(body)) do
+-- keepRank: that rank (for the tooltip); the cooldown is shared by all ranks.
+local function macroSpell(body, keepRank)
+	for _, name in ipairs(ns.MacroSpells(body, keepRank)) do
 		if C_Spell.GetSpellInfo(name) then return name end
 	end
 end
@@ -216,6 +227,7 @@ local function apply()
 		b.entry = e and e.v
 		b.label = b.entry and (b.entry.sub and (b.entry.name .. " (" .. b.entry.sub .. ")") or b.entry.name)
 		b.cdSpell = e and (e.spell or macroSpell(e.v.body)) or nil
+		b.tipSpell = e and (e.spell or macroSpell(e.v.body, true) or b.cdSpell) or nil
 	end
 	updateIcons()
 	updateCooldowns()

@@ -30,6 +30,8 @@ t.eq(ns.MacroSpells("/stopcasting\r\n/CAST Purify"), { "Purify" }, "second line,
 t.eq(ns.MacroSpells("#showtooltip 13\n/use 13\n/cast Divine Favor"), { "Divine Favor" }, "gear slots skipped")
 t.eq(ns.MacroSpells("/cast [nomod] ; Flash of Light"), { "Flash of Light" }, "empty first option")
 t.eq(ns.MacroSpells("/use Major Healing Potion\n/cast Holy Light"), { "Major Healing Potion", "Holy Light" }, "/use counts")
+t.eq(ns.MacroSpells("/cast [@focus] !Holy Light (Rank 3)", true), { "Holy Light(Rank 3)" }, "rank kept")
+t.eq(ns.MacroSpells("#showtooltip\n/cast Flash of Light", true), { "Flash of Light" }, "no rank, kept as is")
 t.eq(ns.MacroSpells("/say hi"), {}, "no cast")
 t.eq(ns.MacroSpells(nil), {}, "no body")
 

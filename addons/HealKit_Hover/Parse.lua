@@ -38,24 +38,26 @@ end
 -- "/cast [@focus] !Holy Light(Rank 3)" -> "Holy Light"). Numbers (gear
 -- slots, "/use 13") are skipped. The caller takes the first one that is a
 -- spell, so an item named by #showtooltip falls through to the /cast.
--- English commands only.
-local function firstOption(args)
+-- English commands only. With keepRank the rank stays, as "Holy Light(Rank 3)"
+-- (the form C_Spell.GetSpellInfo takes), for the tooltip of that rank.
+local function firstOption(args, keepRank)
 	for part in (args .. ";"):gmatch("(.-);") do
-		local name = trim((part:gsub("%[.-%]", ""))):gsub("^!", ""):gsub("%s*%(.-%)$", "")
+		local name = trim((part:gsub("%[.-%]", ""))):gsub("^!", "")
+		name = keepRank and name:gsub("%s*(%(.-%))$", "%1") or name:gsub("%s*%(.-%)$", "")
 		if name ~= "" and not name:match("^%d+$") then return name end
 	end
 end
 
-function ns.MacroSpells(body)
+function ns.MacroSpells(body, keepRank)
 	local tip, casts = nil, {}
 	for line in ((body or "") .. "\n"):gmatch("(.-)\r?\n") do
 		line = trim(line)
 		local t = line:match("^#showtooltip%s+(.+)$")
-		if t and not tip then tip = firstOption(t) end
+		if t and not tip then tip = firstOption(t, keepRank) end
 		local word, args = line:match("^(/%S+)%s*(.*)$")
 		word = word and word:lower()
 		if word == "/cast" or word == "/spell" or word == "/use" then
-			casts[#casts + 1] = firstOption(args)
+			casts[#casts + 1] = firstOption(args, keepRank)
 		end
 	end
 	if tip then table.insert(casts, 1, tip) end
