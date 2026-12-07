@@ -2,7 +2,7 @@
 ## Title: HealKit Hover
 ## Category: Forever Help
 ## Notes: Hover a HealKit frame: a row of spells and macros appears on it; click one to cast it on that player. Set it up in Options > AddOns > HealKit Hover.
-## Version: 0.5.0
+## Version: 0.6.0
 ## RequiredDeps: HealKit
 ## SavedVariables: HealKit_HoverDB
 ## SavedVariablesPerCharacter: HealKit_HoverCharDB
