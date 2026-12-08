@@ -1,0 +1,9 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Easy Controller - MaxDps
+## Category: Forever Help
+## Notes: Keeps MaxDps glowing on the right gamepad button when you change gamepad page. Needs Easy Controller and gamepad mode. /ecmaxdps
+## Version: 0.1.0
+## Dependencies: MaxDps, EasyController
+
+Logic.lua
+EasyController_MaxDps.lua
