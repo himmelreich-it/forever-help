@@ -15,6 +15,7 @@ globals = {
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
 	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
+	"SLASH_ECMAXDPS1",
 }
 
 read_globals = {
@@ -22,6 +23,7 @@ read_globals = {
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
 	"C_Container", "C_Item", "C_SpellBook", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
+	"C_InputInterfaceStyle", "C_ActionBar",
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime", "IsLoggedIn",
@@ -35,6 +37,7 @@ read_globals = {
 	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
 	"Settings", "MenuUtil",
 	"hooksecurefunc",
+	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
 	-- Other addons
-	"HealKit",
+	"HealKit", "MaxDps",
 }
