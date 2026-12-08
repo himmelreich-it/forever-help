@@ -26,13 +26,70 @@ You handle logins. User tokens last 24 hours; any 401/403 on account data means 
 ## How to work
 
 - Check facts before stating them. Pull live data with `./bnet` instead of guessing.
-- Say when something is unverified. WoW Forever is **not** WoW Classic: items, stats and quests have changed (e.g. Verigan's Fist has Intellect/Spirit and a Holyfire proc in Forever). Classic-era knowledge is a lead, not a fact; mark it "verify".
+- Say when something is unverified. WoW Forever is **not** WoW Classic: items, stats, spells and quests have changed (e.g. Verigan's Fist has Intellect/Spirit and a Holyfire proc in Forever). Classic-era knowledge is a lead, not a fact; mark it "verify".
 - Cite sources for game facts taken from the web.
+- **Preparation and plans for a character go through the fact check below.** A one-off question (one item, one quest, one spell) doesn't need the fan-out: check the settling source from its table, cite it, and label the answer.
 - Judge advice against the character's plan in `CLAUDE.local.md` (role, spec), not in general. Example of a mistake to avoid: comparing a tank's one-hander with a two-hander when they play sword and board.
 - When the player says "do not update the artifact/file", answer in chat only.
 - Always fetch live data. Never store character snapshots in the repo.
 - Guides and write-ups: publish as a **claude.ai artifact** (maps, checklists) where the artifact tool is available; otherwise ask.
 - **When the player corrects you**, propose the exact change to `CLAUDE.md` (shared rule) or `CLAUDE.local.md` (personal), and edit only after they approve. Nothing personal goes into `CLAUDE.md`, the script or any other committed file.
+
+## Fact check: plans and preparation
+
+Plans have gone wrong on facts that looked solid: Classic spell rules presented as Forever's (Divine Shield and attacking), a Classic spell learn level, a quest zone taken from the API that was wrong, and a checker reporting a field "not on page" that was there. The fact check works like a code review: independent checkers, each on its own sources, and a reconciliation that settles each claim or says plainly that it can't.
+
+**When:** any preparation or plan for a character: dungeon or quest guide, raid prep, gear plan, talent or spec plan, profession plan, leveling route.
+
+1. **Draft and list the claims.** Pull live data with `./bnet` (and `./bnet questie` for every quest), draft the plan, then write every game fact it depends on as a numbered **question** with the quest or item ID when known ("Minimum level of Knowledge in the Deeps, quest <id>?"). Skip facts `./bnet` settles (see the table). Done when every quest, item, spell and mechanic in the draft maps to a question or a `./bnet` result.
+2. **Fan out.** In one message, spawn up to three `fact-checker` agents (`.claude/agents/fact-checker.md`), one per source group below. Give each group only the questions it can answer (see "Which source settles what"); skip a group with none. Each brief holds the group's row from the source table and the questions, never the draft's answers: a checker who sees the answer confirms it instead of looking. (Checkers still load `CLAUDE.md` and `CLAUDE.local.md`, which hold some game notes; their brief tells them to answer only from pages they open.)
+3. **Reconcile** each claim with the rules below and give it a label.
+4. **Re-check conflicts once.** For each claim where sources conflict and the answer changes the plan, send the conflicting evidence back to the checkers involved (SendMessage) and ask them to look again. After that round the label stands.
+5. **Fit review.** Spawn one `plan-reviewer` (`.claude/agents/plan-reviewer.md`) with the revised draft, the label table, the character (class, level, faction, role, spec, weapon style, professions) and the output of `./bnet char quests` and `./bnet char quests/completed`. Fix each finding or say why not.
+6. **Show the plan** with labels inline, then a **"Disputed and unknown"** list: each value with its source, the likelier one and why, and the in-game check that settles it (e.g. "open the quest in the log: what level does it show?"). Ask the player for that check when the answer changes the plan.
+
+Cap: three checkers, one re-check round, one fit review. If that doesn't settle a claim, it stays disputed or unknown; say so rather than look further.
+
+### Source groups
+
+| Group | Sources | How to read |
+|---|---|---|
+| Forever database | forever.warcraftdb.com: `/data/quest/<id>` (level, minimum level, "Sharable" tag, giver, rewards), `/data/item/<id>` (stats, source, "Reward From"), `/data/spell/<id>` (required level, tooltip, cooldown, trainers), lists under `/list/quests`, `/list/items`. The list search is ignored: find an ID by reading the links on a list page. Some Forever-only quests (high IDs) show no level, minimum level or tags, and the list then shows "Req. Level 1": treat both as not on page, not as a value. | Built-in browser, the checker's own tab. WebFetch gets an empty page. |
+| Forever guides | Warcraft Tavern (`warcrafttavern.com/forever/`: class leveling guides with abilities by level; dungeon quest guides list "Shareable: Yes/No"), Method (`method.gg/wow-forever/`: spells by class `all-class-spells/<class>`; dungeon pages whose "Level" column is the **minimum** level, with no quest level or shareable) | WebFetch |
+| Official and recent | Blizzard news (class deep dives, hotfix posts), official forums (check the thread is about Forever, not Season of Discovery), news coverage such as Warcraft Tavern's "all changes to <class>" articles | WebSearch, then WebFetch |
+
+Wowhead, Icy Veins, Mobalytics, metaforge and Reddit can't be read (see Gotchas). Questie's Forever database needs no checker: read it yourself with `./bnet questie` in step 1 (see below).
+
+### Which source settles what
+
+| Claim | Settles it | Cross-check with |
+|---|---|---|
+| Item stats, item level, required level, binding, class | `./bnet item` | none |
+| Character: gear, quest log, completed quests, professions, spec | `./bnet char` | none |
+| Quest level, minimum level | warcraftdb quest page, or `./bnet questie` where warcraftdb leaves them blank | `./bnet questie`, Method (minimum level only) |
+| Shareable | warcraftdb "Sharable" tag, Warcraft Tavern "Shareable: Yes/No" | `./bnet questie` ("shareable" is a yes; "not marked" is no evidence either way) |
+| Quest giver, turn-in, item rewards | warcraftdb quest page | `./bnet questie` (givers: both factions' givers are merged, pick the character's), Warcraft Tavern, Method |
+| Quest zone and location | warcraftdb and guides agreeing | `./bnet questie` (coordinates; "map changed in Forever" ones may be off), `./bnet quest` (its zone has been wrong) |
+| Where an item comes from | warcraftdb item page | guides |
+| Spells, talents, learn levels, class mechanics | the player in game (spellbook, tooltip, trainer) | warcraftdb spell page, Blizzard posts, Forever class guides |
+| Recent changes and tuning | Blizzard hotfix posts | news coverage |
+
+### Reconcile rules
+
+- **Authority over headcount.** Use the table, not a vote: the settling source's value is the answer. When the settling source is the player and you haven't asked yet, there is no settling source. A cross-check that disagrees lowers the label to likely and goes in the "Disputed and unknown" list. Sites that copy the same Classic data count as one source.
+- **Forever over Classic.** A Forever-specific source beats a Classic-era one; a page that doesn't say it covers Forever counts as Classic-era. **Newer over older** when a patch or hotfix falls between them.
+- **Tool unavailable is not "not found".** If the Forever database checker reports it couldn't open the browser, read warcraftdb yourself in the built-in browser; if you can't either, say in the plan that the settling source wasn't checked.
+- **Evidence or nothing.** A checker's answer without quoted evidence and a source counts as "not found".
+- **Spot-check "not found".** When one checker finds a value the others say is missing, open that source yourself before labelling.
+
+### Labels
+
+| Label | Meaning | How it shows in the plan |
+|---|---|---|
+| confirmed | The settling source says so and no cross-check disagrees; or, with no settling source, two independent Forever sources agree and none disagrees | no tag |
+| likely | The settling source says so but a cross-check disagrees; or one Forever source and nothing against it | "(likely)" |
+| disputed | No settling source, and Forever sources still conflict after the re-check | "(disputed)", with both values in the list at the end |
+| unknown | No Forever source has it | "(unknown)"; a Classic value may follow as "Classic: …, verify". A field that is itself unknown is written once: "Shareable: unknown". |
 
 ## Game context
 
@@ -52,10 +109,10 @@ When asked about a dungeon or a set of quests:
 4. **Never write "part 1 / part 2".** Use quest names.
 5. **Pick-up point, clearly marked:** NPC and location for every single quest and for the **first quest** of every chain.
 6. **Quest level and minimum level next to every quest**, e.g. "lvl 40 (min 32)". Never give the minimum level alone. Call a quest "easy" only if its quest level is at most 2 above the character's. Say when sources disagree or none gives one.
-   - **Shareable status next to every quest**: shareable, not shareable, or unknown. Warcraft Tavern's Forever dungeon quest guides list "Shareable: Yes/No" per quest; Method does not. Never guess; show "unknown" when no source says.
+   - **Shareable status next to every quest**: shareable, not shareable, or unknown. Warcraft Tavern's Forever dungeon quest guides list "Shareable: Yes/No" per quest; Method does not. `./bnet questie` can only say yes. Never guess; show "unknown" when no source says.
 7. **One overview map with every step in order**, plus a small map per chain. Pins numbered to the steps; a pin visited twice shows both numbers ("8·11").
 8. **A pick-up table:** quest, giver, location, route stop.
-9. Tag unverified, Classic-derived steps with "verify".
+9. Run the fact check (above) and tag claims with its labels; a Classic-derived step is "(unknown)" plus "Classic: …, verify".
 10. Call out dependencies that bite, e.g. a follow-up offered inside a dungeon only if you carry the first quest in.
 
 ### Artifact notes
@@ -72,7 +129,7 @@ Source lives in `addons/<Name>/`; edit there, never in the game folder. **Before
 
 - Compare like with like: one-hander vs one-hander, shield vs shield, two-hander vs two-hander.
 - Weight stats by the character's role (e.g. a tank: Strength, Stamina, armor, Defense, block).
-- Say how each item is obtained. If unknown, say so. Hints from item data: "Binds when equipped" means it can be bought on the Auction House; required level 0 plus "Binds when picked up" usually means a quest reward.
+- Say how each item is obtained, from its warcraftdb item page (source, "Reward From"). If that page doesn't say, fall back to hints from item data and label the result likely: "Binds when equipped" means it can be bought on the Auction House; required level 0 plus "Binds when picked up" usually means a quest reward.
 - Use `./bnet search` to find candidates and `./bnet char equipment` for the current gear.
 
 ## Battle.net API
@@ -89,6 +146,7 @@ Source lives in `addons/<Name>/`; edit there, never in the game folder. **Before
 | `./bnet protected [NAME]` | Gold, deaths, current zone, hearthstone |
 | `./bnet item ID [ID ...]` | One line per item: quality, ilvl, req level, slot, DPS, armor/block, stats, procs, class, binding |
 | `./bnet quest ID [ID ...]` | One line per quest: zone, type (Dungeon, Elite, …), XP, money, reputation. Quest IDs come from `./bnet char quests` |
+| `./bnet questie ID\|NAME [...]` | Offline, from the installed Questie addon: one line per quest with quest level, minimum level, zone, faction, class, shareable flag, givers with coordinates (both factions merged), prerequisites. A name matches any quest containing it. Needs `WOW_ADDONS_DIR`. |
 | `./bnet search --slot SHIELD --quality RARE --level 22-34 [--name TEXT]` | Search plus details per hit. Slots: `WEAPON`, `WEAPONMAINHAND`, `TWOHWEAPON`, `SHIELD`, … |
 | `./bnet raw PATH [--static] [key=value ...]` | Any endpoint as JSON |
 
@@ -140,9 +198,10 @@ Game data (app token, static namespace):
 
 - With curl, pass `-g` when a URL contains `[ ]`; otherwise curl treats them as globs (exit code 3).
 - Name search is fuzzy and noisy; filter the results.
-- Item data does **not** say where an item comes from.
+- Item data does **not** say where an item comes from; the warcraftdb item page does.
 - Items with IDs above 200000 are new in Forever; Classic sites have nothing on them.
-- Web sources: Wowhead blocks automated reading (also headless browsers), forever.warcraftdb.com renders in JavaScript, Icy Veins returns 403. Method and Warcraft Tavern guides are readable.
+- `./bnet questie` reads QuestieDB's Forever data (build stamp 2023, but it holds the Forever-only quests, IDs from about 79000). In a 41-quest check it matched forever.warcraftdb on every quest where both had levels, and filled 13 that warcraftdb leaves blank. For older quests it is Classic data plus corrections, so it is not independent of Classic sources. Forever-only quests almost never carry the shareable flag. Coordinates are on the Classic map; Forever redrew Mulgore, Eastern Plaguelands, Redridge and Stormwind, so those are marked "map changed in Forever". Givers, prerequisites and faction are the base data with both factions merged: Questie picks the faction's version in game, the reader doesn't.
+- Web sources: Wowhead blocks automated reading (also headless browsers). Icy Veins, Mobalytics and metaforge.app return 403 to WebFetch, and WebFetch can't reach Reddit. forever.warcraftdb.com renders in JavaScript: WebFetch gets nothing, the built-in browser reads it. Method and Warcraft Tavern guides are readable with WebFetch.
 
 ### Never
 

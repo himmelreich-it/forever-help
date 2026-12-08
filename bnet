@@ -10,6 +10,8 @@ Usage:
   bnet item ID [ID ...]              item details
   bnet quest ID [ID ...]             quest XP, money, reputation (no item rewards)
   bnet search [--slot S] [--quality Q] [--level A-B] [--name TEXT]
+  bnet questie ID|NAME [...]         quest level, min level, givers, shareable from the
+                                     installed Questie Forever database (offline; needs WOW_ADDONS_DIR)
   bnet raw PATH [--static] [key=value ...]   any endpoint; prints JSON
 NAME is the character slug (name-surname); defaults to BNET_MAIN.
 Add --json to print raw JSON instead of a summary.
@@ -258,6 +260,36 @@ def summarize(sub, d):
         print(json.dumps(d, indent=1))
 
 
+def questie_cmd(rest, as_json):
+    import questie
+    if not rest:
+        sys.exit("Usage: bnet questie ID|NAME [...]")
+    addons = os.environ.get("WOW_ADDONS_DIR")
+    if not addons:
+        sys.exit("Set WOW_ADDONS_DIR in .env to the game's Interface/AddOns folder.")
+    try:
+        db = questie.QuestieDB(os.path.expanduser(addons))
+        ids = []
+        for arg in rest:
+            found = [int(arg)] if arg.isdigit() else db.find(arg)
+            if not found:
+                print(f"no quest matches {arg!r}", file=sys.stderr)
+            ids += [i for i in found if i not in ids]
+        quests = [q for q in (db.quest(i) for i in ids) if q]
+        missing = [i for i in ids if not any(q["id"] == i for q in quests)]
+    except questie.QuestieError as e:
+        sys.exit(str(e))
+    source = {"source": "QuestieDB", "version": db.version, "built": db.built}
+    if as_json:
+        return print(json.dumps({**source, "quests": quests, "not_found": missing}, indent=1))
+    print(f"# QuestieDB {db.version} (Forever data, build {db.built}). 'shareable: not marked' is not a no."
+          " Givers, prerequisites and faction merge both factions' data.")
+    for q in quests:
+        print(questie.quest_line(q))
+    for i in missing:
+        print(f"{i} | not in QuestieDB")
+
+
 def main():
     load_env()
     configure()
@@ -347,6 +379,8 @@ def main():
             return out(ids)
         for i in ids:
             print(item_line(get(f"/data/wow/item/{i}", static=True)))
+    elif cmd == "questie":
+        questie_cmd(rest, as_json)
     elif cmd == "raw":
         if not rest:
             sys.exit("Usage: bnet raw PATH [--static] [key=value ...]")
