@@ -22,6 +22,7 @@ Claude takes it from there: it creates the config, asks for your region and main
 ## What's in the repo
 
 - `CLAUDE.md`: how Claude works here (guide format, gear advice, API usage).
+- `.claude/agents/`: the fact checkers and plan reviewer Claude spawns to check plans and guides before you see them.
 - `bnet`: the Battle.net API helper Claude uses. You don't need to run it yourself.
 - `.env.example`, `CLAUDE.local.md.example`: templates Claude fills in during setup.
 - `addons/`: our own addons. `addons/install` copies them into the game (set `WOW_ADDONS_DIR` in `.env`). Claude develops them following `addons/CLAUDE.md`.
