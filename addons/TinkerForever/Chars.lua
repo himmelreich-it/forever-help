@@ -185,17 +185,18 @@ function Chars.holdings(c)
 	return h
 end
 
--- The characters that take part: same faction and ruleset as the current one (S6).
+-- The characters that take part: same faction and ruleset as the current one (S6), then the
+-- alts and secondary-profession settings (Group.lua). Read-only: the records may be copies.
 function Chars.group()
 	local me, myKey = Chars.me()
 	if not me then return nil end
-	local out = {}
+	local candidates = {}
 	for key, c in pairs(ns.db.chars) do
 		if key == myKey or (c.faction == me.faction and c.ruleset == me.ruleset) then
-			out[key] = c
+			candidates[key] = c
 		end
 	end
-	return out, myKey
+	return ns.Group.filter(candidates, myKey, ns.settings), myKey
 end
 
 function Chars.displayName(key)

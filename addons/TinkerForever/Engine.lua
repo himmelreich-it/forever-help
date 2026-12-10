@@ -175,6 +175,12 @@ end
 -- kind: "professions" and "settings" recompute demand; everything else clears verdicts.
 function Engine.changed(kind)
 	if kind == "professions" or kind == "settings" then pendingDemand = true end
+	-- A setting can drop alts or professions: hold verdicts until demand is rebuilt, so the old
+	-- tables don't suggest them in the meantime; cancel a run already stepping on the old group.
+	if kind == "settings" then
+		Engine.demandReady = false
+		demandRun = demandRun + 1
+	end
 	if kind == "settings" or kind == "prices" then ns.Price.clear() end
 	if pendingRefresh then return end
 	pendingRefresh = true

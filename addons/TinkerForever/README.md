@@ -23,7 +23,7 @@ Alts take part once you have logged in on them. Open each profession window once
 | `/tf log` | Errors from the addons it reads, with their versions |
 | `/tf debug <itemID or shift-click>` | The full calculation for one item |
 | `/tf reset` | Clear the caches and recompute |
-| `/tf settings` | The settings panel (thresholds, icons, auto-open) |
+| `/tf settings` | The settings panel (thresholds, icons, auto-open, alts, secondary professions) |
 
 ## How it decides
 
@@ -31,4 +31,4 @@ Alts take part once you have logged in on them. Open each profession window once
 2. **Craft next.** A recipe counts when it makes at least 50 silver and 20 % per craft and its output sells at least once a day. It takes at most three days of the output's sales; the rest falls through.
 3. **Sell the rest** when AH proceeds beat the vendor and it sells at least once every five days.
 
-All numbers are settings. Licence: GPL-3.0-or-later (see `LICENSE`).
+All numbers are settings. Two switches narrow it down: turn off **Suggest alts** to plan for the current character only (no alts' levelling, crafts or mail), and **Suggest secondary professions** to leave out Cooking, First Aid and Fishing. Licence: GPL-3.0-or-later (see `LICENSE`).

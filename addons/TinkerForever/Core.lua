@@ -27,6 +27,8 @@ local defaults = {
 		auctionatorMaxAgeDays = 3,
 		icons = true,
 		autoOpen = true,
+		useAlts = true, -- off: the current character only, no alts' needs, crafts or mail
+		useSecondary = true, -- off: Cooking, First Aid and Fishing don't count
 		minimap = { angle = 200, hide = false },
 	},
 	chars = {},

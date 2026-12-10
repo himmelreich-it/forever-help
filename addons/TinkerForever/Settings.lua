@@ -1,5 +1,5 @@
 -- Settings panel in the game's AddOns settings (design 6.5): the numbers from design 7, all
--- editable, plus icon, auto-open and minimap toggles. /tf settings opens it.
+-- editable, plus icon, auto-open, alts, secondary-profession and minimap toggles. /tf settings opens it.
 
 local _, ns = ...
 
@@ -25,6 +25,8 @@ local NUMBERS = {
 local CHECKS = {
 	{ key = "icons", label = "Show icons on bag slots" },
 	{ key = "autoOpen", label = "Open the to-do list at the mailbox, AH and recipe vendors" },
+	{ key = "useAlts", label = "Suggest alts (their levelling, crafts and mail)" },
+	{ key = "useSecondary", label = "Suggest secondary professions (Cooking, First Aid, Fishing)" },
 }
 
 local function shown(n)
