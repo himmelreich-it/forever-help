@@ -1,0 +1,12 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: GearPad
+## Category: Forever Help
+## Notes: Controller-first equipment manager on Blizzard's own equipment sets. /gp
+## Version: 0.1.0
+## SavedVariables: GearPadDB
+## IconTexture: Interface\Icons\INV_Chest_Plate06
+## X-License: GPL-3.0-or-later
+
+Core.lua
+Window.lua
+MinimapButton.lua

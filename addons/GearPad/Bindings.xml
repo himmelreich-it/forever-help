@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="GEARPAD_TOGGLE" category="GearPad">
+		SlashCmdList.GEARPAD("")
+	</Binding>
+</Bindings>
