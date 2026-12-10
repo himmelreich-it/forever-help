@@ -11,7 +11,7 @@ local _, ns = ...
 local Route = {}
 ns.Route = Route
 
-Route.CAP = 300 -- skill cap (verify in game: /tf check)
+Route.CAP = 300 -- skill cap (verify in game: /bw check)
 -- A reagent with no price at all, neither AH nor vendor, costs this much per unit (1 gold), so a
 -- recipe that needs it can still be chosen when nothing else can, but loses to any priced one.
 Route.UNKNOWN_COST = 10000

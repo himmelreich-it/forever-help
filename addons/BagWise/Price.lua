@@ -12,7 +12,7 @@ local _, ns = ...
 local Price = {}
 ns.Price = Price
 
-local CALLER = "TinkerForever"
+local CALLER = "BagWise"
 local cache = {}
 
 function Price.clear()

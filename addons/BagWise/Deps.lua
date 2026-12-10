@@ -1,6 +1,6 @@
 -- Every call into another addon goes through Deps.call (design S9): it resolves the function by
 -- its dotted global path, checks it exists and runs it in pcall. A missing function or an error
--- is logged once per session with the dependency's version; /tf log prints the log. So a
+-- is logged once per session with the dependency's version; /bw log prints the log. So a
 -- dependency update that breaks us shows up straight away instead of as a Lua error.
 --
 -- SkillUp's "not ready" answers (nil, "loading" / "none" / "invalid") are passed through

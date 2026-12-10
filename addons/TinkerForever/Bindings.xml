@@ -1,5 +1,0 @@
-<Bindings>
-	<Binding name="TINKERFOREVER_TOGGLE" category="Tinker Forever">
-		SlashCmdList.TINKERFOREVER("")
-	</Binding>
-</Bindings>

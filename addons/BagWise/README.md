@@ -1,6 +1,6 @@
-# Tinker Forever
+# BagWise
 
-For every item in your bags and bank, Tinker Forever says what to do with it:
+For every item in your bags and bank, BagWise says what to do with it:
 
 - **Level**: a profession of yours or an alt's needs it in the next 75 skill points.
 - **Craft**: it makes something that sells at a profit, now or after learning a recipe.
@@ -18,12 +18,12 @@ Alts take part once you have logged in on them. Open each profession window once
 
 | Command | What it does |
 |---|---|
-| `/tf` | Toggle the to-do list (also the minimap button and a key binding) |
-| `/tf check` | The in-game checks: saved data, skill cap, bag hooks, SkillUp, TSM, Auctionator |
-| `/tf log` | Errors from the addons it reads, with their versions |
-| `/tf debug <itemID or shift-click>` | The full calculation for one item |
-| `/tf reset` | Clear the caches and recompute |
-| `/tf settings` | The settings panel (thresholds, icons, auto-open, alts, secondary professions) |
+| `/bw` | Toggle the to-do list (also the minimap button and a key binding) |
+| `/bw check` | The in-game checks: saved data, skill cap, bag hooks, SkillUp, TSM, Auctionator |
+| `/bw log` | Errors from the addons it reads, with their versions |
+| `/bw debug <itemID or shift-click>` | The full calculation for one item |
+| `/bw reset` | Clear the caches and recompute |
+| `/bw settings` | The settings panel (thresholds, icons, auto-open, alts, secondary professions) |
 
 ## How it decides
 

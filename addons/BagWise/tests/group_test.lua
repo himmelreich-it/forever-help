@@ -1,5 +1,5 @@
 local t = require("testlib")
-local ns = t.load("TinkerForever", "Group.lua")
+local ns = t.load("BagWise", "Group.lua")
 local G = ns.Group
 
 -- Character keys are placeholders. Skill lines: 171 Alchemy, 182 Herbalism, 185 Cooking,

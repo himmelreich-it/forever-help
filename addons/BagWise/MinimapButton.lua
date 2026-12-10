@@ -24,7 +24,7 @@ local function dragUpdate()
 end
 
 local function create()
-	button = CreateFrame("Button", "TinkerForeverMinimapButton", Minimap)
+	button = CreateFrame("Button", "BagWiseMinimapButton", Minimap)
 	button:SetSize(31, 31)
 	button:SetFrameStrata("MEDIUM")
 	button:SetFrameLevel(8)

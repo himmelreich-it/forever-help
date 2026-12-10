@@ -1,5 +1,5 @@
 -- The to-do window (design 6.3): mail to alts, post on the AH, craft, learn a recipe, plus one
--- summary line per alt. Opens from /tf, the minimap button or a key binding, and by itself at
+-- summary line per alt. Opens from /bw, the minimap button or a key binding, and by itself at
 -- the mailbox, the AH, and a merchant that sells a recipe on the learn list.
 -- Forever scrambles creature IDs, so the merchant check reads the merchant's stock
 -- (GetMerchantItemID), never the NPC.
@@ -237,7 +237,7 @@ function Todo.search(name)
 		ns.print("open the auction house first")
 		return
 	end
-	ns.Deps.call("Auctionator.API.v1.MultiSearchExact", "TinkerForever", { name })
+	ns.Deps.call("Auctionator.API.v1.MultiSearchExact", "BagWise", { name })
 end
 
 -- Window ------------------------------------------------------------------------------
@@ -314,7 +314,7 @@ function Todo.render()
 end
 
 local function create()
-	frame = CreateFrame("Frame", "TinkerForeverTodoFrame", UIParent, "BasicFrameTemplateWithInset")
+	frame = CreateFrame("Frame", "BagWiseTodoFrame", UIParent, "BasicFrameTemplateWithInset")
 	frame:SetSize(WIDTH, HEIGHT)
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetMovable(true)
@@ -344,7 +344,7 @@ local function create()
 	scroll:SetScrollChild(child)
 	frame:SetScript("OnShow", Todo.render)
 	frame:Hide()
-	table.insert(UISpecialFrames, "TinkerForeverTodoFrame") -- Escape closes it
+	table.insert(UISpecialFrames, "BagWiseTodoFrame") -- Escape closes it
 end
 
 function Todo.show(section)

@@ -1,4 +1,4 @@
--- /tf check: the in-game checks from design 9 in one command, so the player runs one thing and
+-- /bw check: the in-game checks from design 9 in one command, so the player runs one thing and
 -- pastes or screenshots the output.
 
 local _, ns = ...
@@ -20,7 +20,7 @@ function Check.run()
 	local D = ns.Deps
 	p("--- check ---")
 	p("1 saved data: logins recorded", ns.db.check and ns.db.check.logins or 0,
-		"(quit the client fully, start again, /tf check: this number must go up)")
+		"(quit the client fully, start again, /bw check: this number must go up)")
 	local me, key = ns.Chars.me()
 	p("  character key:", tostring(key), "faction:", me and tostring(me.faction), "ruleset:", me and tostring(me.ruleset))
 	p("  ruleset enums present:", yes(Enum.GameRule and Enum.GameRule.PvPRuleset ~= nil),
@@ -35,7 +35,7 @@ function Check.run()
 	if base and (base.maxSkillLevel or 0) > 0 then
 		p("2 skill cap:", base.professionName, base.skillLevel, "/", base.maxSkillLevel)
 	else
-		p("2 skill cap: open a profession window and run /tf check again")
+		p("2 skill cap: open a profession window and run /bw check again")
 	end
 	for sl, pr in pairs(me and me.professions or {}) do
 		p(("  %s (%d): %d/%d, opened: %s"):format(pr.name or "?", sl, pr.rank or 0, pr.maxRank or 0, yes(pr.scannedAt)))
@@ -72,8 +72,8 @@ function Check.run()
 	end
 	p("7 Auctionator:", yes(D.hasAuctionator()), "search from code:",
 		yes(type(D.get("Auctionator.API.v1.MultiSearchExact")) == "function"))
-	local lp = D.call("Auctionator.API.v1.GetAuctionPriceByItemID", "TinkerForever", 2589)
-	local age = D.call("Auctionator.API.v1.GetAuctionAgeByItemID", "TinkerForever", 2589)
+	local lp = D.call("Auctionator.API.v1.GetAuctionPriceByItemID", "BagWise", 2589)
+	local age = D.call("Auctionator.API.v1.GetAuctionAgeByItemID", "BagWise", 2589)
 	p("  Linen Cloth:", lp and ns.money(lp) or "no price", "age (days):", tostring(age))
-	p("  demand ready:", yes(ns.Engine.demandReady), "| /tf log for errors")
+	p("  demand ready:", yes(ns.Engine.demandReady), "| /bw log for errors")
 end

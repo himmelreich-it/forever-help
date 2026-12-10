@@ -1,5 +1,5 @@
 local t = require("testlib")
-local ns = t.load("TinkerForever", "Values.lua", "Verdict.lua")
+local ns = t.load("BagWise", "Values.lua", "Verdict.lua")
 local V = ns.Verdict
 
 -- Made-up IDs and prices; character keys are placeholders.

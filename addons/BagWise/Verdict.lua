@@ -10,7 +10,7 @@
 --   demand    [key] = { [skillLine] = { need = {[itemID] = count}, from, to, name } }
 --   values    from Values.new
 --   price     the raw price functions (soldPerDay)
---   settings  TinkerForeverDB.settings
+--   settings  BagWiseDB.settings
 --   craftOptions(itemID) -> list of options (see Verdict.craft)
 
 local _, ns = ...

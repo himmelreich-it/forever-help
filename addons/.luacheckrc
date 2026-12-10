@@ -14,8 +14,8 @@ globals = {
 	"SLASH_RFTOGGLE1",
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
-	"TinkerForeverDB", "SLASH_TINKERFOREVER1", "SLASH_TINKERFOREVER2",
-	"BINDING_HEADER_TINKERFOREVER", "BINDING_NAME_TINKERFOREVER_TOGGLE",
+	"BagWiseDB", "SLASH_BAGWISE1", "SLASH_BAGWISE2",
+	"BINDING_HEADER_BAGWISE", "BINDING_NAME_BAGWISE_TOGGLE",
 	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
 	"SLASH_ECMAXDPS1",
 }
@@ -36,7 +36,7 @@ read_globals = {
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
-	-- Tinker Forever: all called by Blizzard's Forever UI code
+	-- BagWise: all called by Blizzard's Forever UI code
 	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
 	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",

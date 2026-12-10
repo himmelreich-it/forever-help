@@ -3,7 +3,7 @@
 --
 -- Forever notes:
 --   * The recipient isn't filled in: the To-field format for Forever names with surnames is not
---     verified yet (/tf check, design 9), and a wrong guess could send items to a stranger.
+--     verified yet (/bw check, design 9), and a wrong guess could send items to a stranger.
 --   * Whole stacks only: splitting a stack from code needs a free slot and waits on item locks.
 --   * Attaching is PickupContainerItem + ClickSendMailItemButton, as TSM's Forever build does.
 

@@ -1,5 +1,5 @@
 local t = require("testlib")
-local ns = t.load("TinkerForever", "Mail.lua")
+local ns = t.load("BagWise", "Mail.lua")
 local pick = ns.Mail.pickStacks
 
 local function counts(list)

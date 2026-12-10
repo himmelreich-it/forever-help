@@ -270,7 +270,7 @@ end
 local function startOwnTip()
 	if ns.Deps.bagAddon() ~= "BagPad" then return end
 	-- Created at login, never while the bags are open (BagPad's taint notes).
-	tip = CreateFrame("GameTooltip", "TinkerForeverTooltip", UIParent, "GameTooltipTemplate")
+	tip = CreateFrame("GameTooltip", "BagWiseTooltip", UIParent, "GameTooltipTemplate")
 	-- Closing the bags or moving the gamepad cursor away doesn't always fire ExitButton.
 	local elapsed = 0
 	tip:HookScript("OnUpdate", function(_, dt)

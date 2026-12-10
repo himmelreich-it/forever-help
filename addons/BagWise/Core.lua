@@ -1,17 +1,17 @@
--- Tinker Forever: for every item in your bags and bank, says whether to level a profession with
+-- BagWise: for every item in your bags and bank, says whether to level a profession with
 -- it (yours or an alt's), craft it into something that sells, or sell it on the AH.
 --
 -- Forever notes behind the choices here:
 --   * Forever has no realms: characters are keyed by SkillUp's ForeverCore.CharacterKey
 --     ("Name Surname-ServerID"), and alts are grouped by faction + ruleset, as Bagnon and TSM do.
 --   * Every call into another addon goes through ns.Deps.call (Deps.lua), so an update that
---     breaks us shows up in /tf log instead of as a Lua error.
+--     breaks us shows up in /bw log instead of as a Lua error.
 --   * Each part starts in its own pcall at login, so one broken hook can't take the rest down.
 
 local ADDON, ns = ...
 
 ns.name = ADDON
-ns.title = "Tinker Forever"
+ns.title = "BagWise"
 
 local defaults = {
 	version = 1,
@@ -47,7 +47,7 @@ local function fill(dst, src)
 end
 
 function ns.print(...)
-	print("|cff66ccffTinker Forever|r:", ...)
+	print("|cff66ccffBagWise|r:", ...)
 end
 
 -- Events: several handlers per event, each in pcall so one failure doesn't stop the others.
@@ -75,9 +75,9 @@ end
 
 ns.on("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
-	TinkerForeverDB = TinkerForeverDB or {}
-	fill(TinkerForeverDB, defaults)
-	ns.db = TinkerForeverDB
+	BagWiseDB = BagWiseDB or {}
+	fill(BagWiseDB, defaults)
+	ns.db = BagWiseDB
 	ns.settings = ns.db.settings
 end)
 
@@ -116,7 +116,7 @@ end
 
 -- Slash commands ---------------------------------------------------------------
 
--- What /tf debug looks at: an item link or ID; else part of the name of something in your bags or
+-- What /bw debug looks at: an item link or ID; else part of the name of something in your bags or
 -- bank; with nothing typed, the last item whose tooltip or box was shown. Shift-clicking an item
 -- into chat is awkward with a controller, hence the last two.
 function ns.debugTarget(rest)
@@ -146,9 +146,9 @@ function ns.debugTarget(rest)
 	return hits[1] and hits[1].id
 end
 
-SLASH_TINKERFOREVER1 = "/tf"
-SLASH_TINKERFOREVER2 = "/tinker"
-SlashCmdList.TINKERFOREVER = function(msg)
+SLASH_BAGWISE1 = "/bw"
+SLASH_BAGWISE2 = "/bagwise"
+SlashCmdList.BAGWISE = function(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = cmd:lower()
 	if cmd == "" then
@@ -170,9 +170,9 @@ SlashCmdList.TINKERFOREVER = function(msg)
 	elseif cmd == "settings" then
 		ns.Settings.open()
 	else
-		ns.print("/tf: to-do list · /tf check · /tf log · /tf debug [item name, link or ID; empty = last hovered] · /tf reset · /tf settings")
+		ns.print("/bw: to-do list · /bw check · /bw log · /bw debug [item name, link or ID; empty = last hovered] · /bw reset · /bw settings")
 	end
 end
 
-BINDING_HEADER_TINKERFOREVER = ns.title
-BINDING_NAME_TINKERFOREVER_TOGGLE = "Toggle Tinker Forever"
+BINDING_HEADER_BAGWISE = ns.title
+BINDING_NAME_BAGWISE_TOGGLE = "Toggle BagWise"

@@ -1,4 +1,4 @@
--- Records what each character has and can do, account-wide in TinkerForeverDB.chars:
+-- Records what each character has and can do, account-wide in BagWiseDB.chars:
 -- professions with rank and when each was last opened, bags, and bank (design 3).
 --
 -- Forever notes:
@@ -50,7 +50,7 @@ function Chars.key()
 	return name .. "-" .. server
 end
 
--- Ruleset as Bagnon and TSM read it (Enum.GameRule.*Ruleset; verify with /tf check).
+-- Ruleset as Bagnon and TSM read it (Enum.GameRule.*Ruleset; verify with /bw check).
 local function rule(name)
 	local id = Enum.GameRule and Enum.GameRule[name]
 	if id == nil then return false end

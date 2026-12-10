@@ -218,11 +218,11 @@ ns.part("engine", function()
 	end)
 end)
 
--- /tf debug ---------------------------------------------------------------------------
+-- /bw debug ---------------------------------------------------------------------------
 
 function Engine.debug(itemID)
 	if not itemID then
-		ns.print("/tf debug: hover an item first, or type part of its name (/tf debug peacebloom), or shift-click it in")
+		ns.print("/bw debug: hover an item first, or type part of its name (/bw debug peacebloom), or shift-click it in")
 		return
 	end
 	local p = ns.print
@@ -230,7 +230,7 @@ function Engine.debug(itemID)
 	if not Engine.demandReady then p("demand tables not ready yet") return end
 	local c = Engine.ctx()
 	local v = Engine.verdict(itemID)
-	if not v then p("no verdict for", itemID, "(see /tf log)") return end
+	if not v then p("no verdict for", itemID, "(see /bw log)") return end
 	p(("%s (%d): you hold %d, icon %s"):format(ns.itemName(itemID), itemID, v.count, tostring(v.icon)))
 	p(("  price %s [%s], vendor %s, %s/day"):format(ns.money(c.price.value(itemID)), tostring(c.price.source(itemID)),
 		ns.money(c.price.vendor(itemID)), tostring(c.price.soldPerDay(itemID))))

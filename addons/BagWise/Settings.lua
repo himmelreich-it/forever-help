@@ -1,5 +1,5 @@
 -- Settings panel in the game's AddOns settings (design 6.5): the numbers from design 7, all
--- editable, plus icon, auto-open, alts, secondary-profession and minimap toggles. /tf settings opens it.
+-- editable, plus icon, auto-open, alts, secondary-profession and minimap toggles. /bw settings opens it.
 
 local _, ns = ...
 

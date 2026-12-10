@@ -1,5 +1,5 @@
 local t = require("testlib")
-local ns = t.load("TinkerForever", "Values.lua", "Route.lua")
+local ns = t.load("BagWise", "Values.lua", "Route.lua")
 local Route = ns.Route
 
 -- Item and recipe IDs below are made up; the numbers are what the logic needs, not game data.
