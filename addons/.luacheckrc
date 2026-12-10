@@ -18,6 +18,7 @@ globals = {
 	"BINDING_HEADER_BAGWISE", "BINDING_NAME_BAGWISE_TOGGLE",
 	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
 	"SLASH_ECMAXDPS1",
+	"GearPadDB", "SLASH_GEARPAD1", "SLASH_GEARPAD2", "BINDING_HEADER_GEARPAD", "BINDING_NAME_GEARPAD_TOGGLE",
 }
 
 read_globals = {
@@ -45,6 +46,9 @@ read_globals = {
 	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
 	"MenuUtil",
 	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
+	-- GearPad: all called by Blizzard's Forever UI code
+	"ShowUIPanel", "HideUIPanel", "GamepadMode", "SmartNavigation", "strtrim",
+	"C_EquipmentSet", "C_PaperDollInfo", "GetInventoryItemTexture", "UnitCastingInfo",
 	-- Other addons
 	"HealKit", "MaxDps",
 }
