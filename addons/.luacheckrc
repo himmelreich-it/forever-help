@@ -16,28 +16,35 @@ globals = {
 	"SealTrackerDB",
 	"TinkerForeverDB", "SLASH_TINKERFOREVER1", "SLASH_TINKERFOREVER2",
 	"BINDING_HEADER_TINKERFOREVER", "BINDING_NAME_TINKERFOREVER_TOGGLE",
+	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
+	"SLASH_ECMAXDPS1",
 }
 
 read_globals = {
 	-- Lua extensions in the WoW client
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
-	"C_Container", "C_Item", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
-	"C_AddOns", "C_GameRules", "C_TradeSkillUI",
+	"C_Container", "C_Item", "C_SpellBook", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
+	"C_InputInterfaceStyle", "C_ActionBar", "C_AddOns", "C_GameRules", "C_TradeSkillUI",
 	"Enum",
 	"issecretvalue",
-	"InCombatLockdown", "GetTime",
+	"InCombatLockdown", "GetTime", "IsLoggedIn",
+	"GetCursorInfo", "ClearCursor", "Constants",
 	-- Legacy globals: undocumented; used by Blizzard's UI code, except
 	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
-	"MAX_CHARACTER_MACROS",
 	-- Tinker Forever: all called by Blizzard's Forever UI code
 	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
 	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",
 	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "BankFrame", "AuctionHouseFrame", "EventRegistry",
 	"MailFrame", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
+	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
+	"MenuUtil",
+	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
+	-- Other addons
+	"HealKit", "MaxDps",
 }

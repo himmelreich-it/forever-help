@@ -38,9 +38,10 @@ Every change runs these steps in order.
 - **Namespace:** start each file with `local ADDON, ns = ...` (`local _, ns = ...` when the name is unused, or luacheck flags it) and keep everything `local` or on `ns`. Globals are only for SavedVariables, `SLASH_*` / `SlashCmdList`, and frame names a macro needs (`/click RFToggleButton`); list each one under `globals` in `.luacheckrc`.
 - **Secret values:** Forever hides auras in combat; your own casts (`UNIT_SPELLCAST_SUCCEEDED`) stay readable. Read buffs out of combat and follow casts in combat. Wrap aura reads in `pcall`, test results with `issecretvalue`, and let a reader return "can't tell" (`nil`/`false`) distinct from "not there". `SealTracker/SealTracker.lua` is the reference.
 - **Combat lockdown:** macros, secure attributes and protected frames can't change while `InCombatLockdown()` is true. Set a dirty flag and do the work on `PLAYER_REGEN_ENABLED` (`BestPotion`, `RFToggle`).
+- **Secure snippets** (`WrapScript`, `Execute`, `SetAttribute("_onclick", ...)`): the client refuses the whole snippet if its text contains `{`, `}` or the word `function` anywhere, comments and strings included (`RestrictedExecution.lua`); it fails at run time with "Direct table creation is not permitted". Keep snippets in a pure file and test for this offline (`HealKit_Hover/Snippets.lua`).
 - **SavedVariables:** initialise in `ADDON_LOADED` for your own addon name and fill missing keys from a `defaults` table, so old saves keep working.
 - **Pure logic in its own file:** a file that only defines functions on `ns` and calls no game API (e.g. `BestPotion/Parse.lua`). That's what offline tests load.
-- **TOC:** `## Interface` must include `16001` (client 1.60.1; `addons/check` enforces it, update `FOREVER_INTERFACE` there when the client version changes). Load order is the listed order.
+- **TOC:** `## Interface` must include `16001` (client 1.60.1; `addons/check` enforces it, update `FOREVER_INTERFACE` there when the client version changes). Load order is the listed order. `## Category: Forever Help` on every addon, so the addon list groups ours together.
 - **No third-party libraries** copied into the repo (licences); write small helpers instead.
 - **Header comment** per main file: what the addon does, and the Forever quirk behind each non-obvious choice.
 

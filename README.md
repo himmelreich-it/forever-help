@@ -22,8 +22,10 @@ Claude takes it from there: it creates the config, asks for your region and main
 ## What's in the repo
 
 - `CLAUDE.md`: how Claude works here (guide format, gear advice, API usage).
-- `bnet`: the Battle.net API helper Claude uses. You don't need to run it yourself.
+- `.claude/agents/`: the fact checkers and plan reviewer Claude spawns to check plans and guides before you see them.
+- `bnet`: the Battle.net API helper Claude uses. You don't need to run it yourself. `./bnet questie` reads quest data offline from an installed Questie addon (`questie.py`, tests in `tests/`: `python3 -m unittest discover -s tests`).
 - `.env.example`, `CLAUDE.local.md.example`: templates Claude fills in during setup.
 - `addons/`: our own addons. `addons/install` copies them into the game (set `WOW_ADDONS_DIR` in `.env`). Claude develops them following `addons/CLAUDE.md`.
+  - **Easy Controller - MaxDps** (gamepad mode, needs MaxDps and Easy Controller): keeps MaxDps's glow on the right gamepad button when you change gamepad page. `/ecmaxdps` for commands.
   - **RF Toggle**: one button that casts Righteous Fury or cancels it. Macro: `/click RFToggleButton`.
   - **Seal Tracker** (paladins): a small gold timer bar that always counts your Seal down (or says "No Seal"). In combat a big flash takes over for the last 5 seconds ("SEAL 5…1") and shows "NO SEAL" for as long as you fight without one. Minimap button: left-click locks/unlocks the frames for dragging, right-click tests. `/seal` for commands.
