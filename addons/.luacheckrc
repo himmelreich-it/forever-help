@@ -14,6 +14,8 @@ globals = {
 	"SLASH_RFTOGGLE1",
 	"SLASH_SEALTRACKER1", "SLASH_SEALTRACKER2",
 	"SealTrackerDB",
+	"BagWiseDB", "SLASH_BAGWISE1", "SLASH_BAGWISE2",
+	"BINDING_HEADER_BAGWISE", "BINDING_NAME_BAGWISE_TOGGLE",
 	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
 	"SLASH_ECMAXDPS1",
 }
@@ -23,7 +25,7 @@ read_globals = {
 	"wipe",
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
 	"C_Container", "C_Item", "C_SpellBook", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
-	"C_InputInterfaceStyle", "C_ActionBar",
+	"C_InputInterfaceStyle", "C_ActionBar", "C_AddOns", "C_GameRules", "C_TradeSkillUI",
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime", "IsLoggedIn",
@@ -34,9 +36,14 @@ read_globals = {
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
+	-- BagWise: all called by Blizzard's Forever UI code
+	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
+	"GetProfessions", "GetProfessionInfo", "GetMerchantNumItems", "GetMerchantItemID",
+	"TooltipDataProcessor", "Settings", "UISpecialFrames",
+	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "BankFrame", "AuctionHouseFrame", "EventRegistry",
+	"MailFrame", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
 	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
-	"Settings", "MenuUtil",
-	"hooksecurefunc",
+	"MenuUtil",
 	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
 	-- Other addons
 	"HealKit", "MaxDps",
