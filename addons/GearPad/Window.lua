@@ -1,76 +1,114 @@
--- The GearPad window. Test build: two pages of dummy buttons to prove that Blizzard's
--- gamepad navigation reaches an addon window, follows a page swap done with Show/Hide,
--- and gives focus back when the window closes. The real screens replace the pages.
+-- The GearPad window: one frame, one page shown at a time. Pages.lua registers the pages.
+--
+-- Forever notes:
+--   * Blizzard's navigation collects the window's buttons once, when the window opens, hidden
+--     ones included (Utility.FindButtonGroups). So every page and button is created up front
+--     and a page only shows, hides and relabels them.
+--   * After a page change the pad cursor is moved with SmartNavigation:SetTargetButtonForFrame,
+--     one of the calls Blizzard wraps so addons can use it out of combat without taint.
+--   * B calls the frame's SmartNavigationCloseHandler; returning true means "handled".
 
 local _, ns = ...
 
 local Window = {}
 ns.Window = Window
 
-local frame, status
+local frame, hint, status, backButton
 local pages = {}
+local current
 
-local function setStatus(text)
-	status:SetText(text)
+-- page: hint (text), create(parent), show(arg) -> button the cursor lands on,
+-- optional refresh() (may return such a button), back() and hide().
+function Window.register(name, page)
+	pages[name] = page
 end
 
-local function button(parent, label, x, y, onClick)
+function Window.button(parent, label, width, x, y, onClick)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(150, 32)
+	b:SetSize(width, 30)
 	b:SetPoint("TOPLEFT", x, y)
 	b:SetText(label)
 	b:SetScript("OnClick", onClick)
 	return b
 end
 
-local function showPage(n)
-	for i, page in ipairs(pages) do
-		page:SetShown(i == n)
-	end
-	setStatus("Page " .. n .. " shown")
+function Window.setStatus(text)
+	if status then status:SetText(text or "") end
 end
 
-local function page(index)
-	local p = CreateFrame("Frame", nil, frame)
-	p:SetPoint("TOPLEFT", 16, -60)
-	p:SetPoint("BOTTOMRIGHT", -16, 48)
-	pages[index] = p
-	return p
+function Window.setHint(text)
+	hint:SetText(text or "")
+end
+
+local function land(button)
+	if not button or not Window.isShown() or InCombatLockdown() then return end
+	if not SmartNavigation or not ns.isGamepadUI() then return end
+	SmartNavigation:SetTargetButtonForFrame(frame, button)
+end
+
+function Window.go(name, arg)
+	local old = current and pages[current]
+	if old and old.hide then old.hide() end
+	current = name
+	local page = pages[name]
+	Window.setHint(page.hint)
+	local button = page.show(arg)
+	if current ~= name then return end -- show() found its set gone and went elsewhere
+	for other, p in pairs(pages) do
+		p.frame:SetShown(other == name)
+	end
+	backButton:SetShown(page.back ~= nil)
+	land(button)
+	return button
+end
+
+function Window.back()
+	local page = pages[current]
+	Window.setStatus("")
+	if page.back then page.back() else Window.close() end
 end
 
 local function create()
 	frame = CreateFrame("Frame", "GearPadFrame", UIParent, "BasicFrameTemplateWithInset")
-	frame:SetSize(360, 320)
+	frame:SetSize(400, 540)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
+	frame:EnableMouse(true)
 	frame:Hide()
+	frame.SmartNavigationCloseHandler = function()
+		Window.back()
+		return true
+	end
 
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	title:SetPoint("TOP", 0, -5)
-	title:SetText("GearPad (test build)")
+	title:SetText("GearPad")
 
-	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	hint:SetPoint("TOPLEFT", 16, -34)
-	hint:SetText("Move with the d-pad, press with A, close with B.")
+	hint:SetWidth(368)
+	hint:SetJustifyH("LEFT")
 
 	status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	status:SetPoint("BOTTOMLEFT", 16, 18)
+	status:SetPoint("BOTTOMLEFT", 16, 20)
+	status:SetWidth(270)
+	status:SetJustifyH("LEFT")
 
-	local one = page(1)
-	for i = 1, 6 do
-		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-		button(one, "Button " .. i, col * 170, -row * 44, function() setStatus("Pressed button " .. i) end)
+	for _, page in pairs(pages) do
+		local p = CreateFrame("Frame", nil, frame)
+		p:SetPoint("TOPLEFT", 16, -70)
+		p:SetPoint("BOTTOMRIGHT", -16, 48)
+		p:Hide()
+		page.frame = p
+		page.create(p)
 	end
-	button(one, "Show page 2", 0, -3 * 44, function() showPage(2) end)
 
-	local two = page(2)
-	for i = 1, 3 do
-		button(two, "Page 2 button " .. i, 0, -(i - 1) * 44, function() setStatus("Pressed page 2 button " .. i) end)
-	end
-	button(two, "Back to page 1", 170, 0, function() showPage(1) end)
-
-	showPage(1)
+	backButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	backButton:SetSize(90, 26)
+	backButton:SetPoint("BOTTOMRIGHT", -16, 12)
+	backButton:SetText("Back")
+	backButton:SetScript("OnClick", Window.back)
 end
 
 function Window.frame()
@@ -81,13 +119,27 @@ function Window.isShown()
 	return frame ~= nil and frame:IsShown()
 end
 
+-- Redraw the page shown; the pad cursor stays where it is unless its button vanished.
+function Window.refresh()
+	if not Window.isShown() then return end
+	local page = pages[current]
+	if not page.refresh then return end
+	local button = page.refresh()
+	-- The button under the cursor can vanish, e.g. the row of a set just deleted.
+	local under = SmartNavigation and SmartNavigation:GetCurrentButton()
+	if button and under and not under:IsVisible() then land(button) end
+end
+
 function Window.open()
 	if InCombatLockdown() then
 		ns.print("can't open in combat.")
 		return
 	end
 	if not frame then create() end
+	Window.setStatus("")
+	local button = Window.go("list")
 	ShowUIPanel(frame)
+	land(button) -- only now does the navigation know the window
 end
 
 function Window.close()
@@ -97,3 +149,25 @@ end
 function Window.toggle()
 	if Window.isShown() then Window.close() else Window.open() end
 end
+
+-- Close before combat starts. Once the combat restriction is active the manager refuses our
+-- HideUIPanel and would keep the d-pad and face buttons for a window that is gone. This event
+-- always fires before a restriction becomes active (RestrictedActionsDocumentation.lua).
+ns.on("ADDON_RESTRICTION_STATE_CHANGED", function(kind, state)
+	if kind == Enum.AddOnRestrictionType.Combat and state ~= Enum.AddOnRestrictionState.Inactive
+		and Window.isShown() then
+		Window.close()
+	end
+end)
+
+for _, event in ipairs({ "EQUIPMENT_SETS_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED" }) do
+	ns.on(event, Window.refresh)
+end
+
+ns.on("EQUIPMENT_SWAP_FINISHED", function(done, setID)
+	local set = setID and ns.Sets.get(setID)
+	if set then
+		Window.setStatus(done and ("Now wearing " .. set.name .. ".") or ("Could not change everything to " .. set.name .. "."))
+	end
+	Window.refresh()
+end)

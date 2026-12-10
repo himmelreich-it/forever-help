@@ -48,6 +48,7 @@ read_globals = {
 	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
 	-- GearPad: all called by Blizzard's Forever UI code
 	"ShowUIPanel", "HideUIPanel", "GamepadMode", "SmartNavigation", "strtrim",
+	"C_EquipmentSet", "C_PaperDollInfo", "GetInventoryItemTexture", "UnitCastingInfo",
 	-- Other addons
 	"HealKit", "MaxDps",
 }

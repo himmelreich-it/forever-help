@@ -74,15 +74,15 @@ ns.on("PLAYER_LOGIN", function()
 	end
 end)
 
-local function isGamepadUI()
+function ns.isGamepadUI()
 	return C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
 end
 
--- What the test build needs to know when navigation misbehaves.
+-- What to ask for when navigation misbehaves.
 local function status()
 	local yes = function(b) return b and "yes" or "no" end
 	local manager = GamepadMode and GamepadMode.FrameControlsManager
-	ns.print("gamepad UI: " .. yes(isGamepadUI()) .. ", in combat: " .. yes(InCombatLockdown()))
+	ns.print("gamepad UI: " .. yes(ns.isGamepadUI()) .. ", in combat: " .. yes(InCombatLockdown()))
 	ns.print("window shown: " .. yes(ns.Window.isShown())
 		.. ", pad focus on window: " .. yes(manager and manager.focusedFrame == ns.Window.frame())
 		.. ", pad cursor active: " .. yes(SmartNavigation and SmartNavigation:IsShown()))
@@ -91,16 +91,27 @@ end
 SLASH_GEARPAD1 = "/gp"
 SLASH_GEARPAD2 = "/gearpad"
 SlashCmdList.GEARPAD = function(msg)
-	msg = strtrim(msg or ""):lower()
-	if msg == "status" then
+	msg = strtrim(msg or "")
+	local command, rest = msg:match("^(%S*)%s*(.-)$")
+	command = command:lower()
+	if command == "status" then
 		status()
-	elseif msg == "minimap" then
+	elseif command == "minimap" then
 		ns.db.minimap.hide = not ns.db.minimap.hide
 		ns.UpdateMinimapButton()
-	elseif msg == "" then
+	elseif command == "wear" then
+		local set = ns.Sets.find(rest)
+		if not set then
+			ns.print("no set called \"" .. rest .. "\".")
+			return
+		end
+		local ok, why = ns.Sets.wear(set.id)
+		if not ok then ns.print(why) end
+	elseif command == "" then
 		ns.Window.toggle()
 	else
-		ns.print("/gp opens the window, /gp status shows the pad state, /gp minimap shows or hides the button")
+		ns.print("/gp opens the window, /gp wear NAME wears a set, /gp status shows the pad state, "
+			.. "/gp minimap shows or hides the button")
 	end
 end
 
