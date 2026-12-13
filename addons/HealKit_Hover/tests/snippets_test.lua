@@ -1,5 +1,5 @@
 local t = require("testlib")
-local ns = t.load("HealKit_Hover", "Snippets.lua")
+local ns = t.load("HealKit_Hover", "Parse.lua", "Snippets.lua")
 
 -- the client refuses a snippet with braces or "function" anywhere in its text
 for _, name in ipairs({ "ENTER", "HIDE", "CLICK" }) do

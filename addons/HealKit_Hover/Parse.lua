@@ -5,16 +5,21 @@
 -- know), { kind = "spell", id = 639, name = "Holy Light", sub = "Rank 3" }
 -- (that rank) or { kind = "macro", name = "Heal Tank" }. The slot table is
 -- sparse (1..MAX_SLOTS, gaps allowed): never use # or ipairs on it.
+-- Slots 1..ROW are the top bar, ROW+1..MAX_SLOTS the bottom bar; a slot keeps
+-- its place on the bar, so an empty one leaves a gap.
 
 local _, ns = ...
 
-ns.MAX_SLOTS = 10
+ns.ROW = 6 -- icons per bar
+ns.MAX_SLOTS = 2 * ns.ROW
 
 local function trim(s)
 	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- The filled slots in order, gaps closed: what the bar shows left to right.
+-- The filled slots in order, gaps closed. Saves from before the two bars
+-- (0.6 and older, ten slots shown gaps closed) go through this once, so the
+-- icons keep the order they had.
 function ns.Compact(slots)
 	local list = {}
 	for i = 1, ns.MAX_SLOTS do
@@ -23,8 +28,8 @@ function ns.Compact(slots)
 	return list
 end
 
--- Swap slot i with its neighbour (dir -1 = left, 1 = right). Returns true
--- when something moved.
+-- Swap slot i with slot i + dir (-1 = left, 1 = right, -ROW = up to the top
+-- bar, ROW = down to the bottom bar). Returns true when something moved.
 function ns.Move(slots, i, dir)
 	local j = i + dir
 	if j < 1 or j > ns.MAX_SLOTS or i < 1 or i > ns.MAX_SLOTS then return false end

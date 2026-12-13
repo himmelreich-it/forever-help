@@ -5,12 +5,13 @@ local A = { kind = "spell", name = "Holy Light" }
 local B = { kind = "macro", name = "Heal Tank" }
 local C = { kind = "spell", id = 639, name = "Holy Light", sub = "Rank 3" }
 
-t.eq(ns.MAX_SLOTS, 10, "ten slots")
+t.eq(ns.ROW, 6, "six per bar")
+t.eq(ns.MAX_SLOTS, 12, "two bars")
 
 t.eq(ns.Compact({}), {}, "empty")
 t.eq(ns.Compact(nil), {}, "nil slots")
 t.eq(ns.Compact({ [2] = A, [5] = B, [10] = C }), { A, B, C }, "gaps closed, order kept")
-t.eq(ns.Compact({ [11] = A }), {}, "past the last slot ignored")
+t.eq(ns.Compact({ [13] = A }), {}, "past the last slot ignored")
 
 local s = { A, nil, B }
 t.eq(ns.Move(s, 1, 1), true, "move right")
@@ -19,9 +20,14 @@ t.eq(s[2], A, "moved into the gap")
 t.eq(ns.Move(s, 2, 1), true, "swap with a filled slot")
 t.eq({ s[2], s[3] }, { B, A }, "swapped")
 t.eq(ns.Move(s, 1, -1), false, "no slot left of 1")
-local full = { [10] = A }
-t.eq(ns.Move(full, 10, 1), false, "no slot right of 10")
-t.eq(full[10], A, "unchanged")
+local full = { [12] = A }
+t.eq(ns.Move(full, 12, 1), false, "no slot past 12")
+t.eq(full[12], A, "unchanged")
+
+local bars = { [2] = A, [8] = B }
+t.eq(ns.Move(bars, 2, ns.ROW), true, "down to the bottom bar")
+t.eq({ bars[2], bars[8] }, { B, A }, "swapped across bars, same column")
+t.eq(ns.Move(bars, 9, ns.ROW), false, "no bar below the bottom one")
 
 t.eq(ns.MacroSpells("/cast Flash of Light"), { "Flash of Light" }, "plain cast")
 t.eq(ns.MacroSpells("#showtooltip Lay on Hands\n/stopcasting\n/cast Holy Light"), { "Lay on Hands", "Holy Light" }, "showtooltip first")
