@@ -1,5 +1,5 @@
--- HealKit Hover's page in Options > AddOns: a row of ten slots, filled left to right
--- onto the bar (empty slots are skipped).
+-- HealKit Hover's page in Options > AddOns: two rows of six slots, the top bar
+-- and the bottom bar. Each slot has its place on the bar; an empty one is a gap.
 --   Click a slot for the picker: your spells by spellbook tab (ranks inside),
 --   your macros, Move left / right, Clear. Or drop a spell from the spellbook
 --   or a macro from the macro window onto it.
@@ -14,6 +14,8 @@ local _, ns = ...
 local SLOT = 40
 local STEP = 62 -- slot plus room for its name underneath
 local LEFT = 16
+local LABEL = 64 -- room for the row name left of the slots
+local ROWGAP = 92 -- one row of slots to the next: slot, name and rank, spacing
 
 local panel = CreateFrame("Frame")
 panel:Hide()
@@ -191,16 +193,20 @@ end
 local function openMenu(s)
 	local i = s.index
 	MenuUtil.CreateContextMenu(s, function(_, root)
-		root:CreateTitle("Slot " .. i)
+		local where = i > ns.ROW and "Bottom bar" or "Top bar"
+		root:CreateTitle(where .. ", slot " .. ((i - 1) % ns.ROW + 1))
 		addSpells(root, i)
 		root:CreateDivider()
 		addMacros(root, i)
 		if cdb().slots[i] then
 			root:CreateDivider()
-			if i > 1 then root:CreateButton("Move left", function() ns.Move(cdb().slots, i, -1) ns.Apply() refresh() end) end
-			if i < ns.MAX_SLOTS then
-				root:CreateButton("Move right", function() ns.Move(cdb().slots, i, 1) ns.Apply() refresh() end)
+			local function move(label, dir)
+				root:CreateButton(label, function() ns.Move(cdb().slots, i, dir) ns.Apply() refresh() end)
 			end
+			local col = (i - 1) % ns.ROW
+			if col > 0 then move("Move left", -1) end
+			if col < ns.ROW - 1 then move("Move right", 1) end
+			if i > ns.ROW then move("Move to the top bar", -ns.ROW) else move("Move to the bottom bar", ns.ROW) end
 			root:CreateButton("Clear", function() set(i, nil) end)
 		end
 	end)
@@ -239,17 +245,26 @@ title:SetText("HealKit Hover")
 
 local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-hint:SetWidth(STEP * ns.MAX_SLOTS)
+hint:SetWidth(LABEL + STEP * ns.ROW + 160)
 hint:SetJustifyH("LEFT")
-hint:SetText("Hover a HealKit frame and these show on it, left to right; click one to cast it on that player. "
-	.. "Click a slot to pick a spell or macro, or drop one from your spellbook or macro window. Drag slots to reorder: "
-	.. "dropping on a filled slot picks that one up. Empty slots are skipped.")
+hint:SetText("Hover a HealKit frame and these show on it: the top row along its top edge, the bottom row along "
+	.. "its bottom edge; click one to cast it on that player. Each slot keeps its place, so an empty slot leaves "
+	.. "a gap there, and a click in a gap goes to the HealKit frame. Use gaps to split icons into groups.\n"
+	.. "Click a slot to pick a spell or macro, or drop one from your spellbook or macro window. Drag slots to "
+	.. "reorder: dropping on a filled slot picks that one up.")
+
+for r, label in ipairs({ "Top bar", "Bottom bar" }) do
+	local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	fs:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -20 - (r - 1) * ROWGAP - (SLOT / 2 - 6))
+	fs:SetText(label)
+end
 
 for i = 1, ns.MAX_SLOTS do
 	local s = CreateFrame("Button", nil, panel)
 	s.index = i
 	s:SetSize(SLOT, SLOT)
-	s:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", (i - 1) * STEP + (STEP - SLOT) / 2, -20)
+	local row, col = math.floor((i - 1) / ns.ROW), (i - 1) % ns.ROW
+	s:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", LABEL + col * STEP + (STEP - SLOT) / 2, -20 - row * ROWGAP)
 	local bg = s:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.5)
@@ -284,12 +299,13 @@ for i = 1, ns.MAX_SLOTS do
 end
 
 local notes = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-notes:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -20 - SLOT - 52)
-notes:SetWidth(STEP * ns.MAX_SLOTS)
+notes:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -20 - ROWGAP - SLOT - 52)
+notes:SetWidth(LABEL + STEP * ns.ROW + 160)
 notes:SetJustifyH("LEFT")
 notes:SetSpacing(3)
 notes:SetText("Saved per character. Changes made in a fight reach the bar when it ends.\n"
 	.. "Macros: HealKit aims each /cast at the player you hover, as on its own clicks. A renamed macro is followed; "
-	.. "a deleted one is left off the bar.\n"
+	.. "a deleted one leaves a gap.\n"
 	.. "Clicks on a dead player do nothing, so resurrections don't work from the bar.\n"
-	.. "Icon size and position: /hkhover size W [H], /hkhover size auto, /hkhover offset Y.")
+	.. "Icon size and position: /hkhover size W [H], /hkhover size auto (a sixth of the frame's width), "
+	.. "/hkhover offset Y (distance in from the frame's edges).")

@@ -12,7 +12,10 @@ local _, ns = ...
 -- it in where HealKit aims a /cast); the hover snippet swaps in the unit.
 ns.UNIT_MARK = "HKHOVERUNIT"
 
--- OnEnter on a HealKit frame (self = that frame).
+-- OnEnter on a HealKit frame (self = that frame). The bar covers the frame
+-- (it takes no mouse, so gaps click through to HealKit); icons 1..ROW sit along
+-- its top edge, the rest along its bottom edge, each in its fixed place:
+-- a row of ROW, centred. Empty slots are hidden buttons, so they leave a gap.
 ns.ENTER = [[
 	local unit = self:GetAttribute("unit")
 	local n = BAR:GetAttribute("kb-count") or 0
@@ -20,22 +23,32 @@ ns.ENTER = [[
 	-- HealKit scales its frames: match their scale, so sizes are in the frame's units
 	local parentScale = BAR:GetEffectiveScale() / BAR:GetScale()
 	BAR:SetScale(self:GetEffectiveScale() / parentScale)
+	local row = ]] .. ns.ROW .. [[
 	local w = BAR:GetAttribute("kb-w") or 0
-	if w <= 0 then w = self:GetWidth() / n end
+	if w <= 0 then w = self:GetWidth() / row end
 	local h = BAR:GetAttribute("kb-h") or 0
 	if h <= 0 then h = w end
-	for i = 1, n do
-		BTN[i]:SetWidth(w)
-		BTN[i]:SetHeight(h)
-		BTN[i]:SetAttribute("unit", unit)
-		-- a macro: aim it at this player (the mark from HealKit:MacroText)
-		local m = BTN[i]:GetAttribute("kb-macro")
-		if m then BTN[i]:SetAttribute("macrotext", (gsub(m, "]] .. ns.UNIT_MARK .. [[", unit))) end
-	end
-	BAR:SetWidth(w * n)
-	BAR:SetHeight(h)
+	local y = BAR:GetAttribute("kb-y") or 0
+	BAR:SetWidth(self:GetWidth())
+	BAR:SetHeight(self:GetHeight())
 	BAR:ClearAllPoints()
-	BAR:SetPoint("BOTTOM", self, "BOTTOM", 0, BAR:GetAttribute("kb-y") or 0)
+	BAR:SetPoint("CENTER", self, "CENTER", 0, 0)
+	for i = 1, ]] .. ns.MAX_SLOTS .. [[ do
+		local b = BTN[i]
+		b:SetWidth(w)
+		b:SetHeight(h)
+		b:SetAttribute("unit", unit)
+		-- a macro: aim it at this player (the mark from HealKit:MacroText)
+		local m = b:GetAttribute("kb-macro")
+		if m then b:SetAttribute("macrotext", (gsub(m, "]] .. ns.UNIT_MARK .. [[", unit))) end
+		local x = ((i - 1) % row - (row - 1) / 2) * w
+		b:ClearAllPoints()
+		if i <= row then
+			b:SetPoint("TOP", BAR, "TOP", x, -y)
+		else
+			b:SetPoint("BOTTOM", BAR, "BOTTOM", x, y)
+		end
+	end
 	CUR = self
 	BAR:Show()
 	-- (verify) UnregisterAutoHide also drops the frame added on the last hover

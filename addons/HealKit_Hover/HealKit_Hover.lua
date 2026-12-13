@@ -1,5 +1,8 @@
--- HealKit Hover: hover a HealKit unit frame and a row of spell icons appears along
--- its bottom edge; click an icon to cast that spell or macro on that player.
+-- HealKit Hover: hover a HealKit unit frame and two bars of spell icons appear
+-- on it, one along its top edge and one along its bottom edge (six places
+-- each); click an icon to cast that spell or macro on that player. Each slot
+-- has a fixed place, so an empty slot leaves a gap that clicks through to the
+-- HealKit frame: gaps split the icons into groups and keep misclicks apart.
 -- Works the same in and out of combat. Set the slots in Options > AddOns >
 -- HealKit Hover (/hkhover opens it); /hkhover size and /hkhover offset set
 -- the icons.
@@ -33,15 +36,16 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local DELAY = 0.3
 
 local defaults = {
-	width = 0, -- icon width; 0 = fill the frame's width
+	width = 0, -- icon width; 0 = a sixth of the frame's width
 	height = 0, -- icon height; 0 = same as the width
-	offset = 2, -- bar's distance above the frame's bottom edge
+	offset = 2, -- each bar's distance in from the frame's edge
 }
 
 local db, cdb
 local dirty = false
 
--- The bar: a secure header that also owns the hover snippets.
+-- The bar: a secure header that also owns the hover snippets. It covers the
+-- hovered frame and takes no mouse; the icons place themselves on hover.
 local bar = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
 bar:SetFrameStrata("HIGH")
 bar:SetSize(1, 1)
@@ -51,11 +55,8 @@ local buttons = {}
 for i = 1, ns.MAX_SLOTS do
 	local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
 	b:SetSize(20, 20)
-	if i == 1 then
-		b:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
-	else
-		b:SetPoint("LEFT", buttons[i - 1], "RIGHT")
-	end
+	b:SetPoint("CENTER", bar, "CENTER")
+	b:Hide()
 	-- act on the press, like HealKit's own frames
 	b:RegisterForClicks("AnyDown")
 	b:SetAttribute("useOnKeyDown", true)
@@ -145,19 +146,24 @@ local function macroTemplate(v)
 	return HealKit:MacroText(v.name, ns.UNIT_MARK)
 end
 
--- What the bar shows: the filled slots that can run, left to right.
+-- What the bars show, by slot (sparse: an empty slot, or a macro that can't
+-- run, is a gap), and how many slots are filled.
 local shown = {}
 local function entries()
 	wipe(shown)
-	for _, v in ipairs(ns.Compact(cdb and cdb.slots)) do
-		if v.kind == "macro" then
+	local count = 0
+	local slots = cdb and cdb.slots or {}
+	for i = 1, ns.MAX_SLOTS do
+		local v = slots[i]
+		if v and v.kind == "macro" then
 			local t = macroTemplate(v)
-			if t then shown[#shown + 1] = { v = v, macro = t } end
-		elseif v.kind == "spell" then
-			shown[#shown + 1] = { v = v, spell = v.id or v.name }
+			if t then shown[i] = { v = v, macro = t } end
+		elseif v and v.kind == "spell" then
+			shown[i] = { v = v, spell = v.id or v.name }
 		end
+		if shown[i] then count = count + 1 end
 	end
-	return shown
+	return shown, count
 end
 
 -- The spell a macro's cooldown follows: the first candidate you know.
@@ -201,9 +207,12 @@ local function apply()
 		dirty = true
 		return
 	end
-	local list = entries()
+	local list, count = entries()
 	local sig = { db.width, db.height, db.offset }
-	for _, e in ipairs(list) do sig[#sig + 1] = tostring(e.spell or e.macro) end
+	for i = 1, ns.MAX_SLOTS do
+		local e = list[i]
+		sig[#sig + 1] = e and tostring(e.spell or e.macro) or ""
+	end
 	sig = table.concat(sig, "\0")
 	if sig ~= last then
 		last = sig
@@ -215,7 +224,7 @@ local function apply()
 			b:SetAttribute("macrotext", nil)
 			b:SetShown(e ~= nil)
 		end
-		bar:SetAttribute("kb-count", #list)
+		bar:SetAttribute("kb-count", count)
 		bar:SetAttribute("kb-w", db.width)
 		bar:SetAttribute("kb-h", db.height)
 		bar:SetAttribute("kb-y", db.offset)
@@ -272,6 +281,11 @@ ev:SetScript("OnEvent", function(_, event, arg)
 		HealKit_HoverCharDB = HealKit_HoverCharDB or {}
 		cdb = HealKit_HoverCharDB
 		cdb.slots = cdb.slots or {}
+		-- 0.6 and older: one bar, gaps closed; keep the icons in the order shown
+		if not cdb.fixedSlots then
+			cdb.slots = ns.Compact(cdb.slots)
+			cdb.fixedSlots = true
+		end
 		-- the bar is built at PLAYER_LOGIN: HealKit reads macros through the
 		-- spellbook (self-only spells stay unaimed), which isn't ready yet
 	elseif event == "PLAYER_LOGIN" then
@@ -293,7 +307,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
 end)
 
 local function show()
-	local size = db.width > 0 and (db.width .. " x " .. db.height) or "auto (fill the frame's width)"
+	local size = db.width > 0 and (db.width .. " x " .. db.height) or "auto (six icons fill the frame's width)"
 	print_("icon size: " .. size .. "; offset: " .. db.offset)
 	print_("/hkhover opens the options | /hkhover size W [H] | /hkhover size auto | /hkhover offset Y | /hkhover reset (size and offset)")
 end
