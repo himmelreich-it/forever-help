@@ -1,11 +1,15 @@
--- Price reads (design 4.1): Auctionator if fresh, else TSM market, else TSM region average.
--- Sold per day from TSM's region data. Results are cached per item until Engine clears them.
+-- Price reads (design 4.1), Auctionator only: its latest price for Sell and reagents, and for a
+-- craft's output the lower of that and the median daily low of the last week, so one odd listing
+-- doesn't make a craft look profitable. How an item sells for us comes from Auctions.lua (our own
+-- sold and expired auctions). Results are cached per item until Engine clears them.
 --
 -- Forever notes:
 --   * Auctionator's price age is whole days (scan day difference), so the tooltip says "today"
 --     or "2 d old", not hours.
---   * TSM rounds custom price results and returns nil for 0, so sold per day is asked for
---     x1000 and divided back, as TSM itself does.
+--   * Auctionator has no public call for its history; Deps.method reads it through its database
+--     object (GetPriceHistory), guarded, and /bw check says whether that works.
+--   * TradeSkillMaster isn't used: it breaks the gamepad UI, and its sales are region estimates
+--     that can't tell sold from expired.
 
 local _, ns = ...
 
@@ -19,34 +23,23 @@ function Price.clear()
 	wipe(cache)
 end
 
-local function tsm(source, id)
-	if not ns.Deps.hasTSM() then return nil end
-	local v = ns.Deps.call("TSM_API.GetCustomPriceValue", source, "i:" .. id)
-	return type(v) == "number" and v or nil
-end
+local MARKET_DAYS = 7
 
 local function read(id)
 	local p = {}
 	if ns.Deps.hasAuctionator() then
 		local value = ns.Deps.call("Auctionator.API.v1.GetAuctionPriceByItemID", CALLER, id)
 		local age = ns.Deps.call("Auctionator.API.v1.GetAuctionAgeByItemID", CALLER, id)
-		if type(value) == "number" and value > 0 and type(age) == "number" and age <= ns.settings.auctionatorMaxAgeDays then
+		if type(value) == "number" and value > 0 then
 			p.value = value
-			p.source = age == 0 and "Auctionator, today" or ("Auctionator, %d d old"):format(age)
+			p.age = type(age) == "number" and age or nil
+			p.source = p.age == 0 and "Auctionator, today" or ("Auctionator, %s d old"):format(tostring(p.age or "?"))
 		end
-	end
-	if not p.value then
-		local v = tsm("DBMarket", id)
-		if v then
-			p.value, p.source = v, "TSM market"
-		else
-			v = tsm("DBRegionMarketAvg", id)
-			if v then p.value, p.source = v, "TSM region" end
+		if ns.Deps.hasAuctionatorHistory() then
+			local history = ns.Deps.method("Auctionator.Database", "GetPriceHistory", tostring(id))
+			p.market = type(history) == "table" and ns.Values.market(history, MARKET_DAYS) or nil
 		end
-	end
-	if ns.Deps.hasTSMRegion() then
-		-- nil here means TSM rounded 0 sales away, so it is 0, not unknown.
-		p.soldPerDay = (tsm("DBRegionSoldPerDay * 1000", id) or 0) / 1000
+		p.outcomes = ns.Auctions.stats(id)
 	end
 	local info = { C_Item.GetItemInfo(id) }
 	-- Not cached by the client yet: ask for it; ITEM_DATA_LOAD_RESULT drops this partial read.
@@ -87,7 +80,16 @@ function Price.functions(bound)
 		value = function(id) return get(id).value end,
 		source = function(id) return get(id).source end,
 		vendor = function(id) return get(id).vendor end,
-		soldPerDay = function(id) return get(id).soldPerDay end,
+		age = function(id) return get(id).age end,
+		-- Output value for a craft: the lower of the latest price and the week's median low.
+		craftValue = function(id)
+			local p = get(id)
+			local m = p.market and p.market.median
+			if p.value and m then return math.min(p.value, m) end
+			return p.value
+		end,
+		listed = function(id) local m = get(id).market return m and m.listed end,
+		outcomes = function(id) return get(id).outcomes end,
 		sellable = function(id)
 			local p = get(id)
 			if p.quest then return false, "quest item" end

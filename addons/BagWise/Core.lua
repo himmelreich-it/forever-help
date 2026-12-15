@@ -3,7 +3,7 @@
 --
 -- Forever notes behind the choices here:
 --   * Forever has no realms: characters are keyed by SkillUp's ForeverCore.CharacterKey
---     ("Name Surname-ServerID"), and alts are grouped by faction + ruleset, as Bagnon and TSM do.
+--     ("Name Surname-ServerID"), and alts are grouped by faction + ruleset, as Bagnon does.
 --   * Every call into another addon goes through ns.Deps.call (Deps.lua), so an update that
 --     breaks us shows up in /bw log instead of as a Lua error.
 --   * Each part starts in its own pcall at login, so one broken hook can't take the rest down.
@@ -19,12 +19,17 @@ local defaults = {
 		lookahead = 75, -- skill points of levelling demand (S10)
 		craftMinPct = 20, -- S12
 		craftMinProfit = 5000, -- S12, copper per craft
-		craftMinSoldPerDay = 1, -- S12
 		learnPaybackCrafts = 10, -- learn cost spread over this many crafts
-		sellMinSoldPerDay = 0.2, -- below this, AH loses to vendor
+		-- Our own auctions (Auctions.lua): history counts once this many auctions have a result.
+		historyMinAuctions = 3,
+		outcomeDays = 30, -- auctions ended this many days back count for the sold share
+		craftRecentDays = 7, -- a craft may make what we sold in this many days
+		craftMinSoldPct = 50, -- below this share of units sold, don't craft it
+		craftTrialCrafts = 2, -- crafts to try when there is no history yet
+		sellMinSoldPct = 25, -- below this share of units sold, vendor or keep instead
 		sellMinTotal = 5000, -- copper; a lot worth less on the AH isn't worth posting
 		ahCut = 0.05,
-		auctionatorMaxAgeDays = 3,
+		auctionatorMaxAgeDays = 3, -- an older output price doesn't drive a craft
 		icons = true,
 		autoOpen = true,
 		useAlts = true, -- off: the current character only, no alts' needs, crafts or mail
@@ -32,6 +37,7 @@ local defaults = {
 		minimap = { angle = 200, hide = false },
 	},
 	chars = {},
+	auctions = {}, -- own auctions and their results (Outcomes.lua)
 	todo = {}, -- window position
 }
 
@@ -77,6 +83,9 @@ ns.on("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	BagWiseDB = BagWiseDB or {}
 	fill(BagWiseDB, defaults)
+	-- Settings of the TSM era (sales per day), gone in 0.3.0.
+	BagWiseDB.settings.craftMinSoldPerDay = nil
+	BagWiseDB.settings.sellMinSoldPerDay = nil
 	ns.db = BagWiseDB
 	ns.settings = ns.db.settings
 end)

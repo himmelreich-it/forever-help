@@ -65,15 +65,16 @@ function Check.run()
 		end
 	end
 
-	p("6 TSM:", yes(D.hasTSM()), "region data:", yes(D.hasTSMRegion()))
-	if D.hasTSM() then
-		local spd = D.call("TSM_API.GetCustomPriceValue", "DBRegionSoldPerDay * 1000", "i:2589")
-		p("  Linen Cloth sold per day:", spd and spd / 1000 or "none")
-	end
+	local A = ns.Auctions
+	p("6 own auctions: pending", A.pendingCount(), "| results logged", #ns.db.auctions.log,
+		"| this session: owned lists read", A.counts.snapshots, "events", A.counts.events, "notifications", A.counts.notes)
+	p("  open the AH: 'owned lists read' must go up. Post something, then /bw check again: pending goes up")
 	p("7 Auctionator:", yes(D.hasAuctionator()), "search from code:",
 		yes(type(D.get("Auctionator.API.v1.MultiSearchExact")) == "function"))
 	local lp = D.call("Auctionator.API.v1.GetAuctionPriceByItemID", "BagWise", 2589)
 	local age = D.call("Auctionator.API.v1.GetAuctionAgeByItemID", "BagWise", 2589)
 	p("  Linen Cloth:", lp and ns.money(lp) or "no price", "age (days):", tostring(age))
+	local h = D.method("Auctionator.Database", "GetPriceHistory", "2589")
+	p("  price history:", yes(D.hasAuctionatorHistory()), "Linen Cloth days:", type(h) == "table" and #h or "none")
 	p("  demand ready:", yes(ns.Engine.demandReady), "| /bw log for errors")
 end

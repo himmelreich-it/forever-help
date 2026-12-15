@@ -7,7 +7,7 @@ local _, ns = ...
 local Engine = {}
 ns.Engine = Engine
 
-local REFRESH_SECONDS = 600 -- TSM data only changes on reload; Auctionator on a scan
+local REFRESH_SECONDS = 600 -- Auctionator prices change on a scan, our auction log on AH visits
 
 local demand = {} -- [key] = { [skillLine] = { need, from, to, name, steps, stuck } }
 local verdicts = {} -- [holder] = { [itemID] = verdict }
@@ -232,8 +232,12 @@ function Engine.debug(itemID)
 	local v = Engine.verdict(itemID)
 	if not v then p("no verdict for", itemID, "(see /bw log)") return end
 	p(("%s (%d): you hold %d, icon %s"):format(ns.itemName(itemID), itemID, v.count, tostring(v.icon)))
-	p(("  price %s [%s], vendor %s, %s/day"):format(ns.money(c.price.value(itemID)), tostring(c.price.source(itemID)),
-		ns.money(c.price.vendor(itemID)), tostring(c.price.soldPerDay(itemID))))
+	p(("  price %s [%s], craft value %s, vendor %s, %s on the AH (Auctionator)"):format(ns.money(c.price.value(itemID)),
+		tostring(c.price.source(itemID)), ns.money(c.price.craftValue(itemID)), ns.money(c.price.vendor(itemID)),
+		tostring(c.price.listed(itemID))))
+	local own = c.price.outcomes(itemID)
+	p(("  our auctions: %s%s"):format(ns.Outcomes.summary(own), own and (", %d unknown, %d sold in %d d"):format(own.unknown,
+		own.recentSold, ns.settings.craftRecentDays) or ""))
 	for key, n in pairs(v.needs) do
 		for _, pr in ipairs(n.profs) do
 			p(("  need %d for %s %s %d->%d"):format(pr.count, ns.Chars.displayName(key), pr.name or pr.skillLine, pr.from, pr.to))
@@ -248,9 +252,9 @@ function Engine.debug(itemID)
 	for _, o in ipairs(list) do
 		local e = next(o.crafters) and ns.Verdict.evaluate(o, v.holder, itemID, c)
 		if e then
-			p(("    %s by %s: profit %s/craft, %s/unit, %s%%, %s/day%s"):format(o.name, ns.Chars.displayName(e.crafter),
+			p(("    %s by %s: profit %s/craft, %s/unit, %s%%, cap %s crafts%s%s"):format(o.name, ns.Chars.displayName(e.crafter),
 				ns.money(e.profit), ns.money(e.perUnit), e.pct and ("%d"):format(math.min(e.pct, 9999)) or "?",
-				tostring(e.soldPerDay), e.ok and " OK" or (" - " .. tostring(e.reason))))
+				tostring(e.capCrafts), e.trial and " (trial)" or "", e.ok and " OK" or (" - " .. tostring(e.reason))))
 		else
 			nobody[#nobody + 1] = o.name or "?"
 		end

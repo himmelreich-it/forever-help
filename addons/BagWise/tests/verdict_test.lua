@@ -1,21 +1,32 @@
 local t = require("testlib")
-local ns = t.load("BagWise", "Values.lua", "Verdict.lua")
+local ns = t.load("BagWise", "Values.lua", "Outcomes.lua", "Verdict.lua")
 local V = ns.Verdict
 
 -- Made-up IDs and prices; character keys are placeholders.
 local SILK, BOLT, GLOVES, ORE, SOULBOUND = 1, 2, 3, 4, 5
 
 local settings = {
-	ahCut = 0.05, craftMinPct = 20, craftMinProfit = 5000, craftMinSoldPerDay = 1,
-	learnPaybackCrafts = 10, sellMinSoldPerDay = 0.2, sellMinTotal = 0,
+	ahCut = 0.05, craftMinPct = 20, craftMinProfit = 5000, learnPaybackCrafts = 10, sellMinTotal = 0,
+	historyMinAuctions = 3, craftMinSoldPct = 50, craftTrialCrafts = 2, sellMinSoldPct = 25,
+	auctionatorMaxAgeDays = 3,
 }
 local market = { [SILK] = 1000, [BOLT] = 4000, [GLOVES] = 40000, [ORE] = 200 }
 local vendor = { [SILK] = 100, [ORE] = 300, [SOULBOUND] = 50 }
-local spd = { [SILK] = 85, [GLOVES] = 2, [ORE] = 0.1 }
+-- Our own auctions (Outcomes.stats shape). Silk has none.
+local function hist(sold, expired, auctions, recentSold, listed)
+	return { sold = sold, expired = expired, unknown = 0, auctions = auctions, recentSold = recentSold, listed = listed or 0 }
+end
+local own = { [GLOVES] = hist(6, 0, 6, 6), [ORE] = hist(1, 9, 5, 0) }
+local median, age = {}, {}
 local price = {
 	value = function(id) return market[id] end,
+	craftValue = function(id)
+		if market[id] and median[id] then return math.min(market[id], median[id]) end
+		return market[id]
+	end,
+	age = function(id) return age[id] end,
+	outcomes = function(id) return own[id] end,
 	vendor = function(id) return vendor[id] or 0 end,
-	soldPerDay = function(id) return spd[id] end,
 	sellable = function(id) if id == SOULBOUND then return false, "soulbound" end return true end,
 }
 
@@ -73,7 +84,11 @@ v = V.compute(SOULBOUND, "Main-1", c)
 t.eq({ v.sell.action, v.sell.reason }, { "vendor", "soulbound" }, "bound items aren't sold on the AH")
 market[ORE] = 1000
 v = V.compute(ORE, "Main-1", c)
-t.eq({ v.icon, v.sell.reason }, { nil, "sells 0.1/day" }, "too slow to sell")
+t.eq({ v.icon, v.sell.reason }, { nil, "sold 1 of 10" }, "our auctions of it mostly expired")
+own[ORE] = hist(1, 9, 2, 0)
+v = V.compute(ORE, "Main-1", c)
+t.eq({ v.icon, v.sell.count }, { "sell", 5 }, "two auctions are too few to go by")
+own[ORE] = hist(1, 9, 5, 0)
 market[ORE] = 200
 -- Sell: a lot worth less than the minimum (3 x 950 net = 2850 < 5000) goes to the vendor.
 settings.sellMinTotal = 5000
@@ -100,7 +115,7 @@ c = ctx({
 	craftOptions = function(id) return id == SILK and { opt } or {} end,
 })
 v = V.compute(SILK, "Main-1", c)
--- Learn 60000 / 10 = 6000 per craft -> profit 26300. Cap: 2/day * 3 days = 6 crafts = 36 silk.
+-- Learn 60000 / 10 = 6000 per craft -> profit 26300. Cap: 6 gloves sold recently = 6 crafts = 36 silk.
 t.eq(v.craft.best.crafter, "Alt-1", "alt crafts when main can't")
 t.eq(math.floor(v.craft.best.profit), 26300, "profit after learn cost")
 t.eq({ v.icon, v.craft.count, v.craft.crafts, v.sell.count }, { "craft", 36, 6, 14 }, "craft capped by sales, rest sold")
@@ -142,7 +157,35 @@ c = ctx({
 v = V.compute(THREAD, "Main-1", c)
 t.eq({ v.craft.count, v.craft.best }, { 0, nil }, "thread is not the main reagent")
 v = V.compute(SILK, "Main-1", c)
-t.eq({ v.craft.count, v.craft.crafts }, { 6, 6 }, "silk is (capped at 2/day x 3 days)")
+t.eq({ v.craft.count, v.craft.crafts }, { 6, 6 }, "silk is (capped at the 6 sold recently)")
+
+-- Demand from our own auctions.
+own[GLOVES] = nil
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.craft.crafts, v.craft.best.trial, v.craft.best.capCrafts }, { 2, true, 2 }, "no history: trial batch of 2")
+own[GLOVES] = hist(0, 0, 0, 0, 1)
+v = V.compute(SILK, "Main-1", c)
+t.eq(v.craft.crafts, 1, "one already listed counts against the trial")
+own[GLOVES] = hist(0, 0, 0, 0, 2)
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.craft.count, v.craft.best.reason }, { 0, "2 listed already" }, "trial already listed")
+own[GLOVES] = hist(1, 5, 4, 1)
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.craft.count, v.craft.best.reason }, { 0, "sold 1 of 6" }, "mostly expires: no craft")
+own[GLOVES] = hist(9, 1, 5, 1)
+v = V.compute(SILK, "Main-1", c)
+t.eq(v.craft.crafts, 2, "sells, but only 1 recently: at least the trial batch")
+own[GLOVES] = hist(6, 0, 6, 6)
+
+-- Output price: a stale price doesn't drive a craft; the week's median low caps a spike.
+age[GLOVES] = 5
+v = V.compute(SILK, "Main-1", c)
+t.eq({ v.craft.count, v.craft.best.reason }, { 0, "output price 5 d old" }, "stale output price")
+age[GLOVES] = nil
+median[GLOVES] = 6000
+v = V.compute(SILK, "Main-1", c)
+t.eq(v.craft.count, 0, "median low of 6000 makes the craft unprofitable")
+median[GLOVES] = nil
 
 -- A learn spread of 0 is treated as 1, not 0/0.
 settings.learnPaybackCrafts = 0
@@ -165,8 +208,5 @@ c = ctx({
 })
 v = V.compute(GEM, "Main-1", c)
 t.eq({ v.icon, v.craft.count }, { "craft", 3 }, "held reagent is the main one")
-
-t.eq(V.fmtRate(0.4), "0.4", "rate format")
-t.eq(V.fmtRate(2), "2", "rate format whole")
 
 t.done()
