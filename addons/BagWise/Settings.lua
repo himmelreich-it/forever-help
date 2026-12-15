@@ -14,12 +14,16 @@ local NUMBERS = {
 	{ key = "lookahead", label = "Levelling look-ahead (skill points)" },
 	{ key = "craftMinProfit", label = "Craft: minimum profit per craft (silver)", scale = 100 },
 	{ key = "craftMinPct", label = "Craft: minimum profit (% of reagent cost)" },
-	{ key = "craftMinSoldPerDay", label = "Craft: output must sell at least (per day)" },
 	{ key = "learnPaybackCrafts", label = "Spread a recipe's learn cost over (crafts)" },
-	{ key = "sellMinSoldPerDay", label = "Sell: minimum sales per day, else vendor" },
+	{ key = "craftMinSoldPct", label = "Craft: your auctions of it sold at least (%)" },
+	{ key = "craftTrialCrafts", label = "Craft: trial batch without history (crafts)" },
+	{ key = "craftRecentDays", label = "Craft: make what you sold in the last (days)" },
+	{ key = "sellMinSoldPct", label = "Sell: your auctions of it sold at least (%), else vendor" },
+	{ key = "historyMinAuctions", label = "Your sales count after this many auctions" },
+	{ key = "outcomeDays", label = "Count auctions ended in the last (days)" },
 	{ key = "sellMinTotal", label = "Sell: minimum lot value (silver), else vendor", scale = 100 },
 	{ key = "ahCut", label = "AH cut (%)", scale = 0.01 },
-	{ key = "auctionatorMaxAgeDays", label = "Use Auctionator prices up to (days old)" },
+	{ key = "auctionatorMaxAgeDays", label = "Craft: output price at most (days old)" },
 }
 
 local CHECKS = {
@@ -66,7 +70,7 @@ local function create()
 			self:ClearFocus()
 		end)
 		boxes[#boxes + 1] = { box = box, n = n }
-		y = y - 30
+		y = y - 26
 	end
 	local checks = {}
 	for _, c in ipairs(CHECKS) do
@@ -80,7 +84,7 @@ local function create()
 			ns.Engine.changed("settings")
 		end)
 		checks[#checks + 1] = { cb = cb, c = c }
-		y = y - 30
+		y = y - 26
 	end
 	local mm = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
 	mm:SetPoint("TOPLEFT", 12, y)

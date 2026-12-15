@@ -2,8 +2,8 @@
 ## Title: BagWise
 ## Category: Forever Help
 ## Notes: Says what to do with each item in your bags and bank: level a profession (yours or an alt's), craft it into something that sells, or sell it. /bw
-## Version: 0.2.0
-## OptionalDeps: SkillUpForever, Auctionator, TradeSkillMaster, Bagnon, BagPad
+## Version: 0.3.0
+## OptionalDeps: SkillUpForever, Auctionator, Bagnon, BagPad
 ## SavedVariables: BagWiseDB
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
 ## X-License: GPL-3.0-or-later
@@ -11,11 +11,13 @@
 Core.lua
 Deps.lua
 Values.lua
+Outcomes.lua
 Route.lua
 Verdict.lua
 Group.lua
 Chars.lua
 Price.lua
+Auctions.lua
 Recipes.lua
 Engine.lua
 Tooltip.lua

@@ -148,8 +148,7 @@ function Todo.collect()
 	for _, p in ipairs(mine.post) do
 		local name = ns.itemName(p.itemID)
 		out.post[#out.post + 1] = {
-			text = ("%d %s · ~%s each · %s/day"):format(p.count, name, ns.money(p.s.value),
-				p.s.soldPerDay and ns.Verdict.fmtRate(p.s.soldPerDay) or "?"),
+			text = ("%d %s · ~%s each · %s"):format(p.count, name, ns.money(p.s.value), ns.Outcomes.summary(p.s.outcomes)),
 			hint = "At the AH: click to search it in Auctionator",
 			onClick = function() Todo.search(name) end,
 		}

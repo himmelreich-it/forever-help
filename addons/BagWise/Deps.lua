@@ -18,7 +18,6 @@ local OWNER = {
 	SkillUpForever = "SkillUpForever",
 	ForeverCore = "SkillUpForever",
 	Auctionator = "Auctionator",
-	TSM_API = "TradeSkillMaster",
 	Bagnon = "Bagnon",
 }
 
@@ -63,6 +62,23 @@ function Deps.call(path, ...)
 	return unpack(r, 2, r.n)
 end
 
+-- A method on another addon's object ("Auctionator.Database", "GetPriceHistory"), guarded like call.
+function Deps.method(path, name, ...)
+	local obj = Deps.get(path)
+	local fn = type(obj) == "table" and obj[name]
+	local full = path .. ":" .. name
+	if type(fn) ~= "function" then
+		add("missing " .. full, ("%s is missing (%s %s)"):format(full, OWNER[path:match("^[^.]+")] or "?", version(path)))
+		return nil, "missing"
+	end
+	local r = pack(pcall(fn, obj, ...))
+	if not r[1] then
+		add("error " .. full, ("%s failed (%s): %s"):format(full, version(path), tostring(r[2])))
+		return nil, "error"
+	end
+	return unpack(r, 2, r.n)
+end
+
 -- Our own errors (event handlers, hooks), logged once per place.
 function Deps.fail(where, err)
 	add("fail " .. where, ("%s: %s"):format(where, tostring(err)))
@@ -91,22 +107,10 @@ function Deps.hasAuctionator()
 	return type(Deps.get("Auctionator.API.v1.GetAuctionPriceByItemID")) == "function"
 end
 
-function Deps.hasTSM()
-	return type(Deps.get("TSM_API.GetCustomPriceValue")) == "function"
-end
-
--- TSM can be installed without the desktop app's region data; then every sold-per-day is empty.
--- Probe Linen Cloth (2589), sold on every region.
--- A yes is kept; a no is asked again at most every 30 s, in case TSM wasn't ready yet.
-local tsmRegion, tsmAskedAt = false, -math.huge
-function Deps.hasTSMRegion()
-	if not tsmRegion and Deps.hasTSM() and GetTime() - tsmAskedAt > 30 then
-		tsmAskedAt = GetTime()
-		local v = Deps.call("TSM_API.GetCustomPriceValue", "DBRegionMarketAvg", "i:2589")
-		tsmRegion = type(v) == "number" and v > 0
-		if tsmRegion then ns.Engine.changed("prices") end
-	end
-	return tsmRegion
+-- Auctionator's price history, read through its database object (not a public API).
+function Deps.hasAuctionatorHistory()
+	local db = Deps.get("Auctionator.Database")
+	return type(db) == "table" and type(db.GetPriceHistory) == "function"
 end
 
 function Deps.bagAddon()
@@ -119,12 +123,7 @@ end
 function Deps.report()
 	local missing = {}
 	if not Deps.hasSkillUp() then missing[#missing + 1] = "SkillUp Forever (no Level or Craft)" end
-	if not Deps.hasAuctionator() then missing[#missing + 1] = "Auctionator (TSM prices only)" end
-	if not Deps.hasTSM() then
-		missing[#missing + 1] = "TradeSkillMaster (no sales per day)"
-	elseif not Deps.hasTSMRegion() then
-		missing[#missing + 1] = "TSM region data: install the TSM desktop app and AppHelper (no sales per day)"
-	end
+	if not Deps.hasAuctionator() then missing[#missing + 1] = "Auctionator (no AH prices, no Sell or Craft)" end
 	if not Deps.bagAddon() then missing[#missing + 1] = "Bagnon or BagPad (icons on Blizzard bags only)" end
 	if #missing > 0 then
 		ns.print("missing: " .. table.concat(missing, "; "))

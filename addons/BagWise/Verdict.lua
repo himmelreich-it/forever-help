@@ -9,7 +9,7 @@
 --   chars     [key] = { name, holdings = {[itemID] = count} }
 --   demand    [key] = { [skillLine] = { need = {[itemID] = count}, from, to, name } }
 --   values    from Values.new
---   price     the raw price functions (soldPerDay)
+--   price     the raw price functions (craftValue, age, outcomes: see Price.lua)
 --   settings  BagWiseDB.settings
 --   craftOptions(itemID) -> list of options (see Verdict.craft)
 
@@ -18,7 +18,6 @@ local _, ns = ...
 local Verdict = {}
 ns.Verdict = Verdict
 
-Verdict.CRAFT_DAYS = 3 -- craft at most this many days of the output's sales (design 7)
 local EPS = 1e-9
 
 local function sortedKeys(t, ctx)
@@ -121,10 +120,15 @@ function Verdict.evaluate(opt, holder, itemID, ctx)
 	e.learnCost = how.learnCost
 	e.learnSource = how.learnSource
 
-	local outValue = ctx.price.value(opt.output.itemID)
+	local out = opt.output.itemID
+	local outValue = ctx.price.craftValue(out)
 	if not outValue then
 		e.reason = "no price for the output"
 		return e
+	end
+	local age = ctx.price.age(out)
+	if age and age > s.auctionatorMaxAgeDays then
+		e.reason = ("output price %d d old"):format(age)
 	end
 	local cost = 0
 	local share = {} -- reagent cost per item, to find the main reagent
@@ -169,19 +173,48 @@ function Verdict.evaluate(opt, holder, itemID, ctx)
 	e.profit = income - cost - learn
 	e.perUnit = e.profit / opt.perCraft
 	e.pct = cost > 0 and e.profit / cost * 100 or math.huge
-	e.soldPerDay = ctx.price.soldPerDay(opt.output.itemID)
+	Verdict.demand(e, ctx.price.outcomes(out), opt.output.quantity, s)
 
 	if e.profit < s.craftMinProfit then
 		e.reason = e.reason or "profit too low"
 	elseif e.pct < s.craftMinPct then
 		e.reason = e.reason or ("below " .. s.craftMinPct .. " %")
-	elseif not e.soldPerDay then
-		e.reason = e.reason or "no sales data"
-	elseif e.soldPerDay < s.craftMinSoldPerDay then
-		e.reason = e.reason or ("sells " .. Verdict.fmtRate(e.soldPerDay) .. "/day")
 	end
+	e.reason = e.reason or e.demandReason
 	e.ok = e.reason == nil
 	return e
+end
+
+-- Whether our own auctions of an item have said enough to go by (see Outcomes.lua).
+function Verdict.known(o, s)
+	return o ~= nil and o.auctions > 0 and o.auctions >= s.historyMinAuctions
+end
+
+-- How many crafts the output's sales carry, from our own auctions:
+--   * too little history: a trial batch of craftTrialCrafts, to learn whether it sells;
+--   * mostly expires: none (demandReason "sold 1 of 6");
+--   * otherwise what we sold in the last craftRecentDays, at least the trial batch.
+-- Units we have listed now count against it. Sets e.outcomes, e.trial, e.capCrafts, e.demandReason.
+function Verdict.demand(e, o, perCraft, s)
+	e.outcomes = o
+	local trialUnits = s.craftTrialCrafts * perCraft
+	local units
+	if Verdict.known(o, s) then
+		if ns.Outcomes.rate(o) * 100 < s.craftMinSoldPct then
+			e.demandReason = ns.Outcomes.text(o)
+			e.capCrafts = 0
+			return
+		end
+		units = math.max(o.recentSold, trialUnits)
+	else
+		e.trial = true
+		units = trialUnits
+	end
+	local listed = o and o.listed or 0
+	e.capCrafts = math.max(0, math.ceil((units - listed) / perCraft - EPS))
+	if e.capCrafts == 0 then
+		e.demandReason = listed > 0 and ("%d listed already"):format(listed) or "no sales to go by"
+	end
 end
 
 function Verdict.groupHas(itemID, ctx)
@@ -189,11 +222,6 @@ function Verdict.groupHas(itemID, ctx)
 		if (c.holdings[itemID] or 0) > 0 then return true end
 	end
 	return false
-end
-
-function Verdict.fmtRate(n)
-	if n >= 10 then return tostring(math.floor(n + 0.5)) end
-	return (("%.1f"):format(n):gsub("%.0$", ""))
 end
 
 local function better(a, b)
@@ -219,8 +247,7 @@ function Verdict.craft(itemID, holder, left, ctx)
 		return { count = 0, best = bestAny }
 	end
 	local e = bestOk
-	local capCrafts = math.ceil(e.soldPerDay * Verdict.CRAFT_DAYS / e.opt.output.quantity - EPS)
-	e.capCrafts = capCrafts
+	local capCrafts = e.capCrafts
 	if left <= 0 then return { count = 0, best = e } end
 	local crafts = math.min(math.floor(left / e.opt.perCraft + EPS), capCrafts)
 	if crafts <= 0 then
@@ -238,7 +265,7 @@ function Verdict.sell(itemID, left, ctx)
 	r.vendor = price.vendor(itemID) or 0
 	r.value = price.value(itemID)
 	r.source = price.source and price.source(itemID)
-	r.soldPerDay = price.soldPerDay(itemID)
+	r.outcomes = price.outcomes(itemID)
 	if not ok then
 		r.reason = why or "can't be sold on the AH"
 	elseif not r.value then
@@ -247,8 +274,8 @@ function Verdict.sell(itemID, left, ctx)
 		r.net = r.value * (1 - s.ahCut)
 		if r.net <= r.vendor then
 			r.reason = "vendor pays more"
-		elseif r.soldPerDay and r.soldPerDay < s.sellMinSoldPerDay then
-			r.reason = "sells " .. Verdict.fmtRate(r.soldPerDay) .. "/day"
+		elseif Verdict.known(r.outcomes, s) and ns.Outcomes.rate(r.outcomes) * 100 < s.sellMinSoldPct then
+			r.reason = ns.Outcomes.text(r.outcomes)
 		elseif left > 0 and left * r.net < (s.sellMinTotal or 0) then
 			-- Not worth an AH trip: the whole lot brings less than the minimum.
 			local total = left * r.net
