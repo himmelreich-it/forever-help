@@ -1,6 +1,6 @@
 """Offline reader for Questie's WoW Forever quest database. Standard library only.
 
-QuestieDB ("baked" mode, contract 5) stores every quest, NPC, object and item as
+QuestieDB ("baked" mode, contracts 5 and 6) stores every quest, NPC, object and item as
 TOC metadata lines in QuestieDB_Forever.toc:
 
   ## X-Quest-<id>-S: <base64 CBOR map>    scalar fields, keyed by field index
@@ -8,7 +8,9 @@ TOC metadata lines in QuestieDB_Forever.toc:
   ## X-Quest-IDS: <base64 zlib CBOR list>  all quest IDs
 
 A value of the form "~N~" is a chunk header: the real value is the parts
-<key>-1 .. <key>-N joined. Field indices come from QuestieDB/src/meta/*Meta.lua.
+<key>-1 .. <key>-N joined. From contract 6 the scalar row also carries "p", a bitmask of
+the table fields that are present (bit fieldIndex-1); a table field whose bit is clear is
+absent even if a stale key exists. Field indices come from QuestieDB/src/meta/*Meta.lua.
 Static corrections are already folded into these rows. The dynamic ones (by faction or
 class, applied in game) never change level, minimum level or flags, but they do pick
 givers, prerequisites, next quest and races per faction. This reader does not apply them,
@@ -18,7 +20,7 @@ Used by `./bnet questie`. Reads the game folder only; never writes to it.
 """
 import base64, os, re, struct, zlib
 
-CONTRACT = "5"
+CONTRACTS = ("5", "6")
 
 # Field indices (QuestieDB/src/meta/questMeta.lua, npcMeta.lua, objectMeta.lua, itemMeta.lua).
 Q_NAME, Q_STARTS, Q_ENDS, Q_MIN_LEVEL, Q_LEVEL, Q_RACES, Q_CLASSES = 1, 2, 3, 4, 5, 6, 7
@@ -135,9 +137,9 @@ class QuestieDB:
                     key, _, value = line[3:].rstrip("\r\n").partition(": ")
                     (self.meta if key.startswith("X-") else header)[key] = value
         mode, contract = self.meta.get("X-Mode"), self.meta.get("X-Contract-Version")
-        if mode != "baked" or contract != CONTRACT:
+        if mode != "baked" or contract not in CONTRACTS:
             raise QuestieError(f"QuestieDB format changed (mode {mode}, contract {contract}); "
-                               f"this reader knows mode baked, contract {CONTRACT}")
+                               f"this reader knows mode baked, contract {' or '.join(CONTRACTS)}")
         self.version = header.get("Version", "?")
         self.built = self.meta.get("X-BUILD-TIME", "?")
         # Zone names come from Questie itself. lookupZonesCorrections.lua is skipped: it holds
@@ -173,6 +175,9 @@ class QuestieDB:
         return None if row is None else lua_table(row)
 
     def field(self, entity, ident, index):
+        presence = (self.row(entity, ident) or {}).get("p")
+        if isinstance(presence, int) and not presence >> (index - 1) & 1:
+            return None
         return self._decode(f"X-{entity}-{ident}-{index}")
 
     def quest_ids(self):
