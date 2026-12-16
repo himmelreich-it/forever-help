@@ -96,6 +96,7 @@ Wowhead, Icy Veins, Mobalytics, metaforge and Reddit can't be read (see Gotchas)
 - No realms: WoW Forever uses phasing. Character endpoints use the slug `name-surname` instead of a realm.
 - Rulesets exist (e.g. Normal); the character summary shows which one.
 - Quest log cap: **40**.
+- Weapon skills differ from Classic: rogues can use axes (player-confirmed). Don't rule out a weapon type from Classic rules.
 - Level cap: unknown. Check before assuming (the beta was capped at 30).
 
 ## Quest guides: required format
