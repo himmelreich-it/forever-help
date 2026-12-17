@@ -35,7 +35,7 @@ read_globals = {
 	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
-	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost",
+	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost", "UnitExists", "UnitCanAssist",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
 	-- BagWise: all called by Blizzard's Forever UI code
 	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",

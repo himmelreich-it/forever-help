@@ -1,0 +1,9 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Easy Controller - Party Target
+## Category: Forever Help
+## Notes: Adds your current target to Easy Controller's party spell wheel, as a sixth fixed place.
+## Version: 0.1.0
+## Dependencies: EasyController
+
+Logic.lua
+EasyController_PartyTarget.lua
