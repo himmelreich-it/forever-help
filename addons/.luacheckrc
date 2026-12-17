@@ -19,6 +19,8 @@ globals = {
 	"SLASH_HKHOVER1", "HealKit_HoverDB", "HealKit_HoverCharDB",
 	"SLASH_ECMAXDPS1",
 	"GearPadDB", "SLASH_GEARPAD1", "SLASH_GEARPAD2", "BINDING_HEADER_GEARPAD", "BINDING_NAME_GEARPAD_TOGGLE",
+	"SLASH_PALLYASSIST1", "SLASH_PALLYASSIST2",
+	"PallyAssistDB",
 }
 
 read_globals = {
@@ -27,15 +29,19 @@ read_globals = {
 	-- Namespaced API (Blizzard_APIDocumentationGenerated)
 	"C_Container", "C_Item", "C_SpellBook", "C_Timer", "C_Secrets", "C_Spell", "C_TooltipInfo", "C_UnitAuras",
 	"C_InputInterfaceStyle", "C_ActionBar", "C_AddOns", "C_GameRules", "C_TradeSkillUI", "C_AuctionHouse",
+	"C_CurveUtil",
 	"Enum",
 	"issecretvalue",
 	"InCombatLockdown", "GetTime", "IsLoggedIn",
 	"GetCursorInfo", "ClearCursor", "Constants",
+	-- PallyAssist
+	"UnitHealthPercent", "UnitGroupRolesAssigned",
 	-- Legacy globals: undocumented; used by Blizzard's UI code, except
 	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
 	"GetCursorPosition", "STANDARD_TEXT_FONT",
 	"UnitClass", "UnitLevel", "UnitIsDeadOrGhost", "UnitExists", "UnitCanAssist",
+	"IsInGroup", "IsInRaid", "GetNumGroupMembers",
 	"GetNumMacros", "GetMacroIndexByName", "GetMacroBody", "CreateMacro", "EditMacro",
 	-- BagWise: all called by Blizzard's Forever UI code
 	"time", "date", "hooksecurefunc", "UnitName", "UnitGUID", "UnitFactionGroup", "GetNormalizedRealmName",
