@@ -23,7 +23,14 @@ if [ $# -eq 0 ]; then
 fi
 for name in "$@"; do
 	[ -f "$here/$name/$name.toc" ] || { echo "No addon $name" >&2; exit 1; }
-	mkdir -p "$WOW_ADDONS_DIR/$name"
-	rsync -a --delete --delete-excluded --exclude tests/ "$here/$name/" "$WOW_ADDONS_DIR/$name/"
+	if command -v rsync >/dev/null 2>&1; then
+		mkdir -p "$WOW_ADDONS_DIR/$name"
+		rsync -a --delete --delete-excluded --exclude tests/ "$here/$name/" "$WOW_ADDONS_DIR/$name/"
+	else
+		# No rsync (e.g. Git Bash on Windows): replace the folder wholesale.
+		rm -rf "${WOW_ADDONS_DIR:?}/$name"
+		cp -R "$here/$name" "$WOW_ADDONS_DIR/$name"
+		rm -rf "${WOW_ADDONS_DIR:?}/$name/tests"
+	fi
 	echo "Installed $name"
 done
