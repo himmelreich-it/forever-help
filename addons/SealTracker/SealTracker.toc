@@ -2,7 +2,7 @@
 ## Title: Seal Tracker
 ## Category: Forever Help
 ## Notes: Warns before your paladin Seal runs out: a big flash in combat, a small note out of combat. /seal
-## Version: 0.1.2
+## Version: 0.1.3
 ## SavedVariables: SealTrackerDB
 ## IconTexture: Interface\Icons\Spell_Holy_RighteousnessAura
 

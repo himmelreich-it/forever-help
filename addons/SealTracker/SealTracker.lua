@@ -6,8 +6,11 @@
 --     its duration is remembered per spell;
 --   * in combat the last Seal seen keeps counting down, and a Seal you cast
 --     restarts the timer with the remembered duration (30 s until one is seen).
--- Judgement doesn't consume Seals in Forever (verify), so the only ends are
--- the timer, a new Seal, death, and the out-of-combat rescan.
+--     Only spells you know count: Seal of Command's proc is a cast of its own
+--     named "Seal of Command" (20424, the Seal is 20915), and counting it kept
+--     the timer alive after the real Seal ran out (seen in a recorded fight).
+-- Judgement doesn't consume Seals in Forever (seen in a recorded fight), so
+-- the only ends are the timer, a new Seal, death, and the out-of-combat rescan.
 
 local ADDON, ns = ...
 
@@ -103,6 +106,9 @@ local function onSpellCast(spellID)
 	if not spellID then return end
 	local name, icon = spellNameAndIcon(spellID)
 	if not isSealName(name) then return end
+	-- A Seal's proc carries the Seal's name but isn't a spell you know
+	local okKnown, known = pcall(C_SpellBook.IsSpellKnown, spellID)
+	if not okKnown or plain(known) ~= true then return end
 	local duration = SealTrackerDB.durations[spellID] or ns.DEFAULT_DURATION
 	ns.SetSeal({ name = name, icon = icon, spellID = spellID, expires = GetTime() + duration, duration = duration, predicted = true })
 	-- Out of combat the real buff arrives with UNIT_AURA and replaces this.
@@ -118,6 +124,7 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		for k, v in pairs(defaults) do
 			if SealTrackerDB[k] == nil then SealTrackerDB[k] = v end
 		end
+		SealTrackerDB.trace, SealTrackerDB.debug = nil, nil -- left by the 0.1.3 debugging recorder
 		local _, class = UnitClass("player")
 		if class ~= "PALADIN" then return end -- stay dormant on other classes
 		ns.enabled = true
