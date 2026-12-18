@@ -21,6 +21,7 @@ globals = {
 	"GearPadDB", "SLASH_GEARPAD1", "SLASH_GEARPAD2", "BINDING_HEADER_GEARPAD", "BINDING_NAME_GEARPAD_TOGGLE",
 	"SLASH_PALLYASSIST1", "SLASH_PALLYASSIST2",
 	"PallyAssistDB",
+	"AlchemyHerbsDB", "AlchemyHerbsCharDB", "SLASH_ALCHEMYHERBS1",
 }
 
 read_globals = {
@@ -55,6 +56,13 @@ read_globals = {
 	-- GearPad: all called by Blizzard's Forever UI code
 	"ShowUIPanel", "HideUIPanel", "GamepadMode", "SmartNavigation", "strtrim",
 	"C_EquipmentSet", "C_PaperDollInfo", "GetInventoryItemTexture", "UnitCastingInfo",
+	-- AlchemyHerbs (BankDocumentation.lua, PlayerScriptDocumentation.lua)
+	"ReagentsFromBankAllowed",
+	-- BagPad's public API (BagPad/Data/BrokerAPI.lua, version 2)
+	"BagPadAPI",
+	-- ForeverCore (embedded in SkillUp Forever, Libs/ForeverCore/Expose.lua) and the objective tracker
+	-- colours it lays sections out with (Blizzard_ObjectiveTrackerShared.lua)
+	"ForeverCore", "OBJECTIVE_TRACKER_COLOR",
 	-- Other addons
 	"HealKit", "MaxDps",
 }

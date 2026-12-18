@@ -1,0 +1,18 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Alchemy Herbs
+## Category: Forever Help
+## Notes: Which herbs you still need to gather to reach your target Alchemy skill, after bags and bank. /herbs
+## Version: 0.3.0
+## SavedVariables: AlchemyHerbsDB
+## SavedVariablesPerCharacter: AlchemyHerbsCharDB
+## OptionalDeps: BagPad, SkillUpForever
+## IconTexture: Interface\Icons\Trade_Alchemy
+## X-License: GPL-3.0-or-later
+
+Route.lua
+Logic.lua
+Core.lua
+Window.lua
+Tracker.lua
+Settings.lua
+MinimapButton.lua
