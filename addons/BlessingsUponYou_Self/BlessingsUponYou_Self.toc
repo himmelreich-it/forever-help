@@ -1,0 +1,10 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Blessings Upon You - Self
+## Category: Forever Help
+## Notes: The Bless Target key blesses you when you have no target or an enemy targeted.
+## Version: 0.1.0
+## Dependencies: BlessingsUponYou
+## SavedVariablesPerCharacter: BlessingsUponYou_SelfDB
+
+Logic.lua
+BlessingsUponYou_Self.lua
