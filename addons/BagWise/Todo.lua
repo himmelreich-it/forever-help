@@ -3,6 +3,11 @@
 -- the mailbox, the AH, and a merchant that sells a recipe on the learn list.
 -- Forever scrambles creature IDs, so the merchant check reads the merchant's stock
 -- (GetMerchantItemID), never the NPC.
+-- Gamepad: the window opens and closes through ShowUIPanel / HideUIPanel, as GearPad's does, so
+-- Blizzard's FrameControlsManager focuses it and B (circle) closes it. It has no UIPanelWindows
+-- entry, so those calls only show/hide and broadcast. A hide from elsewhere (Escape via
+-- UISpecialFrames) is broadcast from OnHide. The manager refuses addon calls in combat, so in
+-- combat the window shows and hides plainly, and it closes when combat starts.
 
 local _, ns = ...
 
@@ -23,6 +28,7 @@ local frame, scroll, child
 local rows = {}
 local sectionY = {}
 local autoOpenedBy
+local closing = false -- our own close is under way (see OnHide)
 
 local function holdingsOf(key)
 	local c = ns.db.chars[key]
@@ -343,22 +349,42 @@ local function create()
 	scroll:SetScrollChild(child)
 	frame:SetScript("OnShow", Todo.render)
 	frame:Hide()
+	-- B (circle) on the pad: SmartNavigation asks this first; true means handled.
+	frame.SmartNavigationCloseHandler = function()
+		Todo.close()
+		return true
+	end
+	-- Hidden by someone else (Escape): tell the gamepad manager, or it keeps focus on a hidden frame.
+	frame:SetScript("OnHide", function(self)
+		autoOpenedBy = nil
+		if not closing and not InCombatLockdown() then HideUIPanel(self, nil, true) end
+	end)
 	table.insert(UISpecialFrames, "BagWiseTodoFrame") -- Escape closes it
 end
 
 function Todo.show(section)
 	if not frame then create() end
-	frame:Show()
+	if not frame:IsShown() then
+		if InCombatLockdown() then frame:Show() else ShowUIPanel(frame) end
+	end
 	Todo.render()
 	if section and sectionY[section] then scroll:SetVerticalScroll(sectionY[section]) end
 end
 
+-- beforeCombat: from ADDON_RESTRICTION_STATE_CHANGED, where HideUIPanel still works (as GearPad).
+function Todo.close(beforeCombat)
+	if not frame or not frame:IsShown() then return end
+	closing = true
+	if InCombatLockdown() and not beforeCombat then frame:Hide() else HideUIPanel(frame) end
+	closing = false
+end
+
 function Todo.toggle()
 	if frame and frame:IsShown() then
-		frame:Hide()
+		Todo.close()
 	else
-		autoOpenedBy = nil
 		Todo.show()
+		autoOpenedBy = nil
 	end
 end
 
@@ -368,12 +394,13 @@ local function autoOpen(by, section)
 		Todo.show(section)
 		return
 	end
-	autoOpenedBy = by
 	Todo.show(section)
+	autoOpenedBy = by
 end
 
-local function autoClose(by)
-	if frame and frame:IsShown() and autoOpenedBy == by then frame:Hide() end
+-- The mailbox, AH and bank close the list however it was opened; a merchant only when it opened it.
+local function autoClose(by, always)
+	if always or autoOpenedBy == by then Todo.close() end
 	autoOpenedBy = nil
 end
 
@@ -390,11 +417,17 @@ end
 ns.part("todo", function()
 	ns.Engine.onUpdate(Todo.render)
 	ns.on("MAIL_SHOW", function() autoOpen("mail", "mail") end)
-	ns.on("MAIL_CLOSED", function() autoClose("mail") end)
+	ns.on("MAIL_CLOSED", function() autoClose("mail", true) end)
 	ns.on("AUCTION_HOUSE_SHOW", function() autoOpen("ah", "post") end)
-	ns.on("AUCTION_HOUSE_CLOSED", function() autoClose("ah") end)
+	ns.on("AUCTION_HOUSE_CLOSED", function() autoClose("ah", true) end)
+	ns.on("BANKFRAME_CLOSED", function() autoClose("bank", true) end)
 	ns.on("MERCHANT_SHOW", function()
 		if merchantHasRecipe() then autoOpen("merchant", "learn") end
 	end)
 	ns.on("MERCHANT_CLOSED", function() autoClose("merchant") end)
+	-- Close before combat restricts us: the manager would refuse HideUIPanel and keep the pad's
+	-- d-pad and face buttons on a window that is gone (fires before the restriction is active).
+	ns.on("ADDON_RESTRICTION_STATE_CHANGED", function(kind, state)
+		if kind == Enum.AddOnRestrictionType.Combat and state ~= Enum.AddOnRestrictionState.Inactive then Todo.close(true) end
+	end)
 end)

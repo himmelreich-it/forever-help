@@ -16,7 +16,6 @@ ns.title = "BagWise"
 local defaults = {
 	version = 1,
 	settings = {
-		lookahead = 75, -- skill points of levelling demand (S10)
 		craftMinPct = 20, -- S12
 		craftMinProfit = 5000, -- S12, copper per craft
 		learnPaybackCrafts = 10, -- learn cost spread over this many crafts

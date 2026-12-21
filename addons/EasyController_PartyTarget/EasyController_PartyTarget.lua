@@ -14,6 +14,8 @@
 -- * Target changes while the wheel is open: redrawn (its buttons too, out of
 --   combat; in combat the game freezes them until the wheel opens again).
 -- * An enemy target: its portrait greyed, and the macro casts nothing.
+-- * The right stick's release: Easy Controller aims it at 5 places; its
+--   snippet is re-wrapped to aim at 6 (else a flick at the target hit you).
 -- Relies on Easy Controller 1.29.x internals: an update may break it; the
 -- checks below then turn this addon off with a chat message.
 local _, ns = ...
@@ -24,7 +26,7 @@ local function say(text) print(PREFIX .. text) end
 local CK = _G.ControllerKeyboard
 local W = CK and CK.ConsumableWheel
 if not (W and type(W.PARTY_DIRS) == "table" and #W.PARTY_DIRS == 5 and W.StoreParty and W.PaintParty
-	and W.ApplyPage and W.isParty and CK.Mapping and CK.Mapping.SpellCast) then
+	and W.ApplyPage and W.isParty and W.Build and CK.Mapping and CK.Mapping.SpellCast) then
 	say("Easy Controller changed; target slot off. Tell Claude.")
 	return
 end
@@ -34,6 +36,31 @@ if W.frame then
 end
 
 for i, d in ipairs(ns.Dirs(ns.SLOTS)) do W.PARTY_DIRS[i] = d end
+
+-- The right stick's release (ControllerKeyboardWheelLetGo) aims at a fixed 5
+-- places in Easy Controller's secure code, so a flick at the target cast on
+-- you. Its wrapped snippet is taken off and put back aiming at all six, once
+-- Build() has made it (out of combat: Build only runs then).
+local function patchLetGo()
+	local button = _G.ControllerKeyboardWheelLetGo
+	if not button or InCombatLockdown() then
+		say("couldn't fix the stick's aim; the target place works with A only. Tell Claude.")
+		return
+	end
+	local header, pre, post = SecureHandlerUnwrapScript(button, "OnClick")
+	local patched = ns.PatchLetGo(pre, ns.SLOTS)
+	if not patched then
+		say("Easy Controller's stick code changed; the target place works with A only. Tell Claude.")
+	end
+	SecureHandlerWrapScript(button, "OnClick", header, patched or pre, post)
+end
+
+local build = W.Build
+function W:Build(...)
+	local had = self.frame
+	build(self, ...)
+	if not had and self.frame then patchLetGo() end
+end
 
 local storeParty = W.StoreParty
 function W:StoreParty(id)

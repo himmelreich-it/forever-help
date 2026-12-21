@@ -11,6 +11,9 @@
 --     frames are hooked: addons that touch them have broken the gamepad UI before.
 --   * Sold and expired notifications arrive anywhere while you're online (ChatFrameUtil says so),
 --     with the auction ID when the game gives one (nilable).
+--   * What ended while the character was offline is settled from the inbox: "Auction expired" mails
+--     and sale invoices, read when a mailbox opens. Reading only: nothing is hooked or taken.
+--     A mail's arrival is its days left counted back from 30, as TSM's Forever build does (verify).
 --   * buyoutAmount of an owned commodity auction is taken as the unit price (verify).
 
 local _, ns = ...
@@ -23,7 +26,11 @@ local KEEP_DAYS = 90
 -- Lower bound of each time-left band, in seconds (Enum.AuctionHouseTimeLeftBand).
 local BAND_MIN = { [0] = 0, [1] = 1800, [2] = 7200, [3] = 43200 }
 
+local DAY = 86400
+local MAIL_DAYS = 30
+
 Auctions.counts = { snapshots = 0, events = 0, notes = 0, lastSnapshot = nil }
+Auctions.lastMails = {} -- auction mails in the last inbox read, for /bw check
 
 local function st()
 	return ns.db.auctions
@@ -96,6 +103,72 @@ local function notification(kind, auctionID)
 	end
 end
 
+-- Auction mail -----------------------------------------------------------------
+
+local function expiredItem(index)
+	local item, qty = nil, 0
+	for i = 1, ATTACHMENTS_MAX_RECEIVE do
+		if HasInboxItem(index, i) then
+			local _, id, _, count = GetInboxItem(index, i)
+			if not id or item and id ~= item then return nil end -- not loaded yet, or not an auction's mail
+			item, qty = id, qty + (count or 1)
+		end
+	end
+	return item, qty
+end
+
+-- Item ID for the name on a sale invoice, among the items we could have sold. The second result is
+-- true when a name isn't loaded yet.
+local function itemByName(name, items)
+	local loading = false
+	for id in pairs(items) do
+		local known = C_Item.GetItemNameByID(id)
+		if not known then
+			C_Item.RequestLoadItemDataByID(id)
+			loading = true
+		elseif name == known or name:sub(1, #known + 4) == known .. " of " then -- "... of the Bear"
+			return id
+		end
+	end
+	return nil, loading
+end
+
+local retries = 0
+local function readInbox()
+	local _, key = ns.Chars.me()
+	local g = group()
+	if not key or not g then return end
+	local expiredText = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
+	local items = O.mailItems(st(), key, g)
+	local now, mails, wait = time(), {}, false
+	for i = 1, (GetInboxNumItems()) do
+		local _, _, _, subject, _, _, daysLeft, _, _, _, _, canReply = GetInboxHeaderInfo(i)
+		local at = daysLeft and math.floor(now + (daysLeft - MAIL_DAYS) * DAY)
+		local invoice, name, _, _, _, _, _, _, _, _, count = GetInboxInvoiceInfo(i)
+		if at and invoice == "seller" and name then
+			local id, loading = itemByName(name, items)
+			wait = wait or loading
+			mails[#mails + 1] = { kind = "sold", item = id, name = name, qty = math.max(count or 1, 1), at = at }
+		elseif at and not invoice and not canReply and subject and subject:find(expiredText, 1, true) then
+			local id, qty = expiredItem(i)
+			if id then mails[#mails + 1] = { kind = "expired", item = id, name = ns.itemName(id), qty = qty, at = at } end
+		end
+	end
+	Auctions.lastMails = mails
+	local known = {}
+	for _, m in ipairs(mails) do
+		if m.item then known[#known + 1] = m end
+	end
+	if O.mail(st(), key, g, known, now) > 0 then ns.Engine.changed("prices") end
+	if wait and retries < 5 then
+		retries = retries + 1
+		C_Timer.After(1, function()
+			local ok, err = pcall(readInbox)
+			if not ok then ns.Deps.fail("read inbox", err) end
+		end)
+	end
+end
+
 -- Sales history of an item for the current faction + ruleset, or nil.
 function Auctions.stats(itemID)
 	local g = group()
@@ -115,6 +188,8 @@ end
 ns.part("auctions", function()
 	ns.db.auctions = O.init(ns.db.auctions)
 	O.prune(st(), time(), KEEP_DAYS)
+	ns.on("MAIL_SHOW", function() retries = 0 end)
+	ns.on("MAIL_INBOX_UPDATE", readInbox)
 	ns.on("AUCTION_HOUSE_SHOW", function() query(1) end)
 	ns.on("AUCTION_HOUSE_AUCTION_CREATED", function() query(2) end)
 	ns.on("OWNED_AUCTIONS_UPDATED", snapshot)

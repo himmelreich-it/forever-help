@@ -17,6 +17,7 @@ local log, seen = {}, {}
 local OWNER = {
 	SkillUpForever = "SkillUpForever",
 	ForeverCore = "SkillUpForever",
+	AlchemyHerbsAPI = "AlchemyHerbs",
 	Auctionator = "Auctionator",
 	Bagnon = "Bagnon",
 }
@@ -103,6 +104,10 @@ function Deps.hasSkillUp()
 		and type(Deps.get("ForeverCore.CharacterKey")) == "function"
 end
 
+function Deps.hasAlchemyHerbs()
+	return type(Deps.get("AlchemyHerbsAPI.GetPlan")) == "function"
+end
+
 function Deps.hasAuctionator()
 	return type(Deps.get("Auctionator.API.v1.GetAuctionPriceByItemID")) == "function"
 end
@@ -122,7 +127,7 @@ end
 
 function Deps.report()
 	local missing = {}
-	if not Deps.hasSkillUp() then missing[#missing + 1] = "SkillUp Forever (no Level or Craft)" end
+	if not Deps.hasAlchemyHerbs() then missing[#missing + 1] = "AlchemyHerbs (no Level)" end
 	if not Deps.hasAuctionator() then missing[#missing + 1] = "Auctionator (no AH prices, no Sell or Craft)" end
 	if not Deps.bagAddon() then missing[#missing + 1] = "Bagnon or BagPad (icons on Blizzard bags only)" end
 	if #missing > 0 then
