@@ -21,6 +21,8 @@ globals = {
 	"GearPadDB", "SLASH_GEARPAD1", "SLASH_GEARPAD2", "BINDING_HEADER_GEARPAD", "BINDING_NAME_GEARPAD_TOGGLE",
 	"SLASH_PALLYASSIST1", "SLASH_PALLYASSIST2",
 	"PallyAssistDB",
+	"AlchemyHerbsDB", "AlchemyHerbsCharDB", "SLASH_ALCHEMYHERBS1", "AlchemyHerbsAPI",
+	"BlessingsUponYou_SelfDB", "SLASH_BUPSELF1",
 }
 
 read_globals = {
@@ -36,6 +38,10 @@ read_globals = {
 	"GetCursorInfo", "ClearCursor", "Constants",
 	-- PallyAssist
 	"UnitHealthPercent", "UnitGroupRolesAssigned",
+	-- EasyController_PartyTarget (Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua)
+	"SecureHandlerWrapScript", "SecureHandlerUnwrapScript",
+	-- BlessingsUponYou_Self (UnitIsUnit: called by Blizzard_Calendar and others)
+	"UnitIsUnit",
 	-- Legacy globals: undocumented; used by Blizzard's UI code, except
 	-- GetMacroIndexByName and GetMacroBody (confirm with /dump in game)
 	"CreateFrame", "UIParent", "Minimap", "GameTooltip",
@@ -49,12 +55,21 @@ read_globals = {
 	"TooltipDataProcessor", "Settings", "UISpecialFrames",
 	"ContainerFrameCombinedBags", "ContainerFrameContainer", "BankPanel", "BankFrame", "AuctionHouseFrame", "EventRegistry",
 	"MailFrame", "ClickSendMailItemButton", "HasSendMailItem", "ATTACHMENTS_MAX_SEND",
+	"GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "HasInboxItem", "ATTACHMENTS_MAX_RECEIVE",
+	"AUCTION_EXPIRED_MAIL_SUBJECT", -- a client string, not in the UI source; TSM's Forever build reads it
 	"MAX_CHARACTER_MACROS", "GetMacroInfo", "ShowMacroFrame", "PickupMacro",
 	"MenuUtil",
 	"GetActionInfo", "GetMacroSpell", "GamepadMainActionBarFrame",
 	-- GearPad: all called by Blizzard's Forever UI code
 	"ShowUIPanel", "HideUIPanel", "GamepadMode", "SmartNavigation", "strtrim",
 	"C_EquipmentSet", "C_PaperDollInfo", "GetInventoryItemTexture", "UnitCastingInfo",
+	-- AlchemyHerbs (BankDocumentation.lua, PlayerScriptDocumentation.lua)
+	"ReagentsFromBankAllowed",
+	-- BagPad's public API (BagPad/Data/BrokerAPI.lua, version 2)
+	"BagPadAPI",
+	-- ForeverCore (embedded in SkillUp Forever, Libs/ForeverCore/Expose.lua) and the objective tracker
+	-- colours it lays sections out with (Blizzard_ObjectiveTrackerShared.lua)
+	"ForeverCore", "OBJECTIVE_TRACKER_COLOR",
 	-- Other addons
 	"HealKit", "MaxDps",
 }
