@@ -237,38 +237,3 @@ function Recipes.craftOptions(itemID, group, values)
 	options[itemID] = { list = list, loading = pending.loading }
 	return list, pending.loading
 end
-
--- Route input for one character's profession (design 4.2).
-function Recipes.routeInput(key, char, skillLine)
-	local prof = char.professions[skillLine]
-	local list = {}
-	for _, id in ipairs(bySkillLine[skillLine] or {}) do
-		local r = db[id]
-		if r.skill then
-			local known = Recipes.knows(key, id)
-			local trainAt = r.req and r.req.source == "trainer" and r.req.skill or nil
-			if known or trainAt then
-				list[#list + 1] = {
-					id = id, skill = r.skill, reagents = r.reagents, known = known,
-					trainAt = trainAt, trainFee = r.req and r.req.trainerFee,
-				}
-			end
-		end
-	end
-	-- Reagents this character can make itself, one step deep, from any of its professions.
-	local makes = {}
-	for sl, p in pairs(char.professions) do
-		for _, id in ipairs(bySkillLine[sl] or {}) do
-			local r = db[id]
-			if r.output and not makes[r.output.itemID] then
-				local trainAt = r.req and r.req.source == "trainer" and r.req.skill
-				if Recipes.knows(key, id) or (trainAt and trainAt <= p.rank) then
-					makes[r.output.itemID] = { reagents = r.reagents, quantity = r.output.quantity }
-				end
-			end
-		end
-	end
-	-- Colours are in effective skill (base + racial bonus); the cap moves with the bonus.
-	local bonus = prof.bonus or 0
-	return { rank = prof.rank + bonus, racial = bonus, cap = ns.Route.CAP + bonus, recipes = list, makes = makes, bonus = Recipes.bonus }
-end

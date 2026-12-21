@@ -1,5 +1,5 @@
 -- Glue between the game data and the pure logic (design 5): builds the levelling demand tables
--- a few professions per frame, caches verdicts per item, and clears them when something changes.
+-- from AlchemyHerbs' plans, caches verdicts per item, and clears them when something changes.
 -- Bag buttons and tooltips ask Engine.verdict; a cache miss computes that one item only.
 
 local _, ns = ...
@@ -9,10 +9,9 @@ ns.Engine = Engine
 
 local REFRESH_SECONDS = 600 -- Auctionator prices change on a scan, our auction log on AH visits
 
-local demand = {} -- [key] = { [skillLine] = { need, from, to, name, steps, stuck } }
+local demand = {} -- [key] = { [skillLine] = { need, from, to, name } }
 local verdicts = {} -- [holder] = { [itemID] = verdict }
 local ctx
-local demandRun = 0
 local listeners = {}
 local pendingRefresh, pendingDemand = false, false
 
@@ -97,73 +96,24 @@ end
 
 -- Demand tables -------------------------------------------------------------------
 
+-- Levelling demand comes from AlchemyHerbs, Alchemy only (the player's choice: other professions
+-- get no Level). Each character's plan is saved when it is logged in (Chars.lua), so an alt's
+-- herbs are kept for the alchemist. The plan is the whole route to the target, before holdings.
+local ALCHEMY = 171
+
 local function computeDemand()
-	if not ns.Recipes.ready then
-		-- Without SkillUp there is no Level or Craft, but Sell still works.
-		if not ns.Recipes.expected() then
-			wipe(demand)
-			Engine.demandReady = true
-			clearVerdicts()
-			notify()
-		end
-		return
-	end
-	local group, me = ns.Chars.group()
+	local group = ns.Chars.group()
 	if not group then return end
-	demandRun = demandRun + 1
-	local run = demandRun
-	-- One shared pool of the group's owned stock (design 4.2).
-	local pool = {}
-	for _, c in pairs(group) do
-		for id, n in pairs(ns.Chars.holdings(c)) do pool[id] = (pool[id] or 0) + n end
-	end
-	-- Current character first, then the alts by key; professions by skill line.
-	local jobs = {}
-	local keys = {}
-	for key in pairs(group) do
-		if key ~= me then keys[#keys + 1] = key end
-	end
-	table.sort(keys)
-	table.insert(keys, 1, me)
-	for _, key in ipairs(keys) do
-		local lines = {}
-		for sl in pairs(group[key].professions or {}) do lines[#lines + 1] = sl end
-		table.sort(lines)
-		for _, sl in ipairs(lines) do jobs[#jobs + 1] = { key = key, sl = sl } end
-	end
-	local fresh = {}
-	local i = 0
-	local function step()
-		if run ~= demandRun then return end -- a newer run started
-		i = i + 1
-		local job = jobs[i]
-		if not job then
-			wipe(demand)
-			for k, v in pairs(fresh) do demand[k] = v end
-			Engine.demandReady = true
-			clearVerdicts()
-			notify()
-			return
+	wipe(demand)
+	for key, c in pairs(group) do
+		local plan = c.herbPlan
+		if plan and plan.need and (c.professions or {})[ALCHEMY] then
+			demand[key] = { [ALCHEMY] = { need = plan.need, from = plan.from, to = plan.to, name = "Alchemy" } }
 		end
-		local char = group[job.key]
-		local ok, err = pcall(function()
-			local input = ns.Recipes.routeInput(job.key, char, job.sl)
-			if #input.recipes == 0 then return end
-			input.lookahead = ns.settings.lookahead
-			input.pool = pool
-			local values = Engine.ctx() and Engine.ctx().values
-			if not values then return end
-			input.sell = values.sell
-			input.buy = function(id) return (values.buy(id)) end
-			local r = ns.Route.demand(input)
-			r.name = char.professions[job.sl].name
-			fresh[job.key] = fresh[job.key] or {}
-			fresh[job.key][job.sl] = r
-		end)
-		if not ok then ns.Deps.fail("route " .. tostring(job.sl), err) end
-		C_Timer.After(0, step)
 	end
-	step()
+	Engine.demandReady = true
+	clearVerdicts()
+	notify()
 end
 
 function Engine.demand()
@@ -176,11 +126,8 @@ end
 function Engine.changed(kind)
 	if kind == "professions" or kind == "settings" then pendingDemand = true end
 	-- A setting can drop alts or professions: hold verdicts until demand is rebuilt, so the old
-	-- tables don't suggest them in the meantime; cancel a run already stepping on the old group.
-	if kind == "settings" then
-		Engine.demandReady = false
-		demandRun = demandRun + 1
-	end
+	-- tables don't suggest them in the meantime.
+	if kind == "settings" then Engine.demandReady = false end
 	if kind == "settings" or kind == "prices" then ns.Price.clear() end
 	if pendingRefresh then return end
 	pendingRefresh = true
@@ -200,14 +147,14 @@ function Engine.reset()
 	ns.Price.clear()
 	Engine.demandReady = false
 	clearVerdicts()
-	ns.Recipes.build(function() Engine.changed("professions") end)
+	ns.Recipes.build(function() Engine.changed("sources") end)
+	Engine.changed("professions")
 end
 
 ns.part("engine", function()
-	ns.Recipes.build(function()
-		Engine.changed("professions")
-	end)
-	if not ns.Recipes.expected() then Engine.changed("professions") end
+	-- SkillUp's recipes only feed Craft now; Level comes from AlchemyHerbs.
+	ns.Recipes.build(function() Engine.changed("sources") end)
+	Engine.changed("professions")
 	C_Timer.NewTicker(REFRESH_SECONDS, function()
 		ns.Price.clear()
 		Engine.changed("prices")
@@ -226,7 +173,7 @@ function Engine.debug(itemID)
 		return
 	end
 	local p = ns.print
-	if not ns.Recipes.ready then p("recipes not loaded yet (SkillUp)") end
+	if not ns.Recipes.ready then p("SkillUp recipes not loaded: no Craft") end
 	if not Engine.demandReady then p("demand tables not ready yet") return end
 	local c = Engine.ctx()
 	local v = Engine.verdict(itemID)

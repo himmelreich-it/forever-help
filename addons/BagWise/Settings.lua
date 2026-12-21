@@ -11,7 +11,6 @@ local category
 -- scale: shown value = stored / scale (craft profit is stored in copper, edited in silver;
 -- the AH cut is stored as a fraction, edited in percent).
 local NUMBERS = {
-	{ key = "lookahead", label = "Levelling look-ahead (skill points)" },
 	{ key = "craftMinProfit", label = "Craft: minimum profit per craft (silver)", scale = 100 },
 	{ key = "craftMinPct", label = "Craft: minimum profit (% of reagent cost)" },
 	{ key = "learnPaybackCrafts", label = "Spread a recipe's learn cost over (crafts)" },

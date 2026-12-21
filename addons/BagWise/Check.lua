@@ -50,7 +50,9 @@ function Check.run()
 		"| BankPanel:", yes(BankPanel and BankPanel.RefreshAllItemsForSelectedTab ~= nil),
 		"| BagPad bank window:", yes(type(D.get("BagPad.BankWindow.UpdateFocus")) == "function"))
 
-	p("5 SkillUp:", yes(D.hasSkillUp()), "recipes loaded:", ns.Recipes.count, "ready:", yes(ns.Recipes.ready),
+	local plan = me and me.herbPlan
+	p("5 AlchemyHerbs:", yes(D.hasAlchemyHerbs()), "plan:", plan and ("Alchemy %d -> %d"):format(plan.from, plan.to) or "none")
+	p("  SkillUp (Craft only):", yes(D.hasSkillUp()), "recipes loaded:", ns.Recipes.count, "ready:", yes(ns.Recipes.ready),
 		"chance bonus:", ns.Recipes.bonus)
 	if me and key and ns.Recipes.ready then
 		for sl, pr in pairs(me.professions) do
@@ -69,6 +71,11 @@ function Check.run()
 	p("6 own auctions: pending", A.pendingCount(), "| results logged", #ns.db.auctions.log,
 		"| this session: owned lists read", A.counts.snapshots, "events", A.counts.events, "notifications", A.counts.notes)
 	p("  open the AH: 'owned lists read' must go up. Post something, then /bw check again: pending goes up")
+	p("  auction mail in the last inbox read:", #A.lastMails, #A.lastMails == 0 and "(open a mailbox first)" or "")
+	for _, m in ipairs(A.lastMails) do
+		p(("    %s: %d %s, arrived %s, %s"):format(m.kind, m.qty, m.name, date("%d %b %H:%M", m.at),
+			m.matched and "recorded" or "no matching auction in the log"))
+	end
 	p("7 Auctionator:", yes(D.hasAuctionator()), "search from code:",
 		yes(type(D.get("Auctionator.API.v1.MultiSearchExact")) == "function"))
 	local lp = D.call("Auctionator.API.v1.GetAuctionPriceByItemID", "BagWise", 2589)

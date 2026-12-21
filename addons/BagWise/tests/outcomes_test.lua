@@ -123,4 +123,92 @@ O.prune(st, 90 * 86400, 60)
 t.eq({ #st.log, st.log[1].id, st.log[1].outcome, next(st.pending["Main-1"]), next(st.soldSeen) },
 	{ 1, 2, "unknown", nil, nil }, "pruned")
 
+-- Auction mail. One pending auction of 20, posted at 0, ending after 8 hours, character offline.
+local function posted(id, qty, ends)
+	return { id = id, item = HERB, qty = qty, status = "active", timeLeft = ends or 8 * H, unit = 50 }
+end
+local function mail(kind, qty, at) return { kind = kind, item = HERB, qty = qty, at = at } end
+
+st = O.init()
+O.snapshot(st, "Alt-1", A, { posted(20, 20) }, 0)
+local m = mail("expired", 20, 8 * H + 5)
+t.eq(O.mail(st, "Alt-1", A, { m }, 24 * H), 1, "expired mail is new")
+t.eq({ outcomes(st), m.matched, next(st.pending["Alt-1"]), st.log[1].ended, st.log[1].via },
+	{ { { 20, "expired", 0, 20, 0, 0 } }, true, nil, 8 * H + 5, "mail" }, "expired mail closes a pending auction")
+t.eq({ O.mail(st, "Alt-1", A, { mail("expired", 20, 8 * H + 60) }, 25 * H), #st.log }, { 0, 1 }, "same mail read again")
+
+-- The AH was opened first, so it was already logged as unknown; also a record from before `ends` was kept.
+for _, old in ipairs({ false, true }) do
+	st = O.init()
+	O.snapshot(st, "Alt-1", A, { posted(21, 20) }, 0)
+	O.snapshot(st, "Alt-1", A, {}, 24 * H)
+	if old then st.log[1].ends, st.log[1].owedSold, st.log[1].owedExpired = nil, nil, nil end
+	O.mail(st, "Alt-1", A, { mail("expired", 20, 8 * H) }, 25 * H)
+	t.eq(outcomes(st), { { 21, "expired", 0, 20, 0, 0 } }, "mail settles an unknown record, old = " .. tostring(old))
+end
+
+-- Sold while offline.
+st = O.init()
+O.snapshot(st, "Alt-1", A, { posted(22, 20) }, 0)
+O.mail(st, "Alt-1", A, { mail("sold", 20, 5 * H) }, 24 * H)
+O.snapshot(st, "Alt-1", A, { { id = 22, item = HERB, qty = 20, status = "sold", unit = 50 } }, 24 * H)
+t.eq(outcomes(st), { { 22, "sold", 20, 0, 0, 0 } }, "sale mail; its Sold entry isn't counted again")
+t.eq(O.mailItems(st, "Alt-1", A), { [HERB] = true }, "a used mail keeps its item known")
+
+-- Part sold, the rest expired, in either order.
+for _, order in ipairs({ { "sold", "expired" }, { "expired", "sold" } }) do
+	st = O.init()
+	O.snapshot(st, "Alt-1", A, { posted(23, 40) }, 0)
+	local parts = { sold = mail("sold", 15, 6 * H), expired = mail("expired", 25, 8 * H) }
+	O.mail(st, "Alt-1", A, { parts[order[1]], parts[order[2]] }, 24 * H)
+	t.eq(outcomes(st), { { 23, "partial", 15, 25, 0, 0 } }, order[1] .. " mail first: partial")
+end
+
+-- A sale the list already showed uses up its own mail.
+st = O.init()
+O.snapshot(st, "Alt-1", A, { posted(24, 40) }, 0)
+O.snapshot(st, "Alt-1", A, { posted(24, 25, 4 * H) }, 4 * H)
+O.mail(st, "Alt-1", A, { mail("sold", 15, 5 * H) }, 5 * H)
+O.snapshot(st, "Alt-1", A, {}, 24 * H)
+t.eq(outcomes(st), { { 24, "partial", 15, 0, 25, 0 } }, "seen in the list and in the mail: counted once")
+
+-- An auction whose expiry we saw online uses up its mail, so a twin that vanished stays unknown.
+st = O.init()
+O.snapshot(st, "Alt-1", A, { posted(25, 20), posted(26, 20) }, 0)
+O.event(st, "Alt-1", 25, "expired", 8 * H)
+O.snapshot(st, "Alt-1", A, {}, 24 * H)
+O.mail(st, "Alt-1", A, { mail("expired", 20, 8 * H) }, 24 * H)
+t.eq(outcomes(st), { { 25, "expired", 0, 20, 0, 0 }, { 26, "unknown", 0, 0, 20, 0 } }, "mail goes to the known expiry")
+-- Two identical mails settle both.
+O.mail(st, "Alt-1", A, { mail("expired", 20, 8 * H), mail("expired", 20, 8 * H + 1) }, 25 * H)
+t.eq(outcomes(st)[2], { 26, "expired", 0, 20, 0, 0 }, "the second identical mail settles the twin")
+
+-- Part sold unseen, then the rest expired while online: the event says all 40 expired, the mails correct it.
+for _, order in ipairs({ { "sold", "expired" }, { "expired", "sold" } }) do
+	st = O.init()
+	O.snapshot(st, "Alt-1", A, { posted(28, 40) }, 0)
+	O.event(st, "Alt-1", 28, "expired", 8 * H)
+	local parts = { sold = mail("sold", 15, 7 * H), expired = mail("expired", 25, 8 * H) }
+	O.mail(st, "Alt-1", A, { parts[order[1]] }, 9 * H)
+	O.mail(st, "Alt-1", A, { parts[order[1]], parts[order[2]] }, 9 * H)
+	t.eq(outcomes(st), { { 28, "partial", 15, 25, 0, 0 } }, order[1] .. " mail first: expiry corrected")
+	t.eq(O.mail(st, "Alt-1", A, { mail("sold", 15, 7 * H + 1200) }, 9 * H), 0, "expired units with a mail stay expired")
+end
+
+-- Mails that belong to nothing we know: an auction still running, too many units, another faction.
+st = O.init()
+O.snapshot(st, "Alt-1", A, { posted(27, 20, 48 * H) }, 10 * H)
+t.eq(O.mail(st, "Alt-1", A, { mail("expired", 20, 9 * H), mail("expired", 20, 20 * H), mail("sold", 30, 12 * H) }, 21 * H), 0,
+	"unrelated mails are ignored")
+O.snapshot(st, "Alt-1", A, {}, 90 * H)
+t.eq(O.mail(st, "Main-1", { faction = "Horde", ruleset = "PvE" }, { mail("expired", 20, 58 * H) }, 90 * H), 0, "other faction")
+t.eq(O.mailItems(st, "Alt-1", A), { [HERB] = true }, "items a sale could be about")
+O.prune(st, 100 * 86400, 200)
+
+-- Used mails are forgotten once the mail itself is gone.
+st = O.init()
+st.mailSeen["Alt-1"] = { mail("sold", 1, 0), mail("sold", 1, 39 * 86400) }
+O.prune(st, 40 * 86400, 90)
+t.eq(#st.mailSeen["Alt-1"], 1, "old mails pruned")
+
 t.done()

@@ -199,6 +199,15 @@ function Chars.group()
 	return ns.Group.filter(candidates, myKey, ns.settings), myKey
 end
 
+-- The current character's Alchemy plan from AlchemyHerbs ({ from, to, need }), saved so alts'
+-- verdicts can keep herbs for it. Cleared when the character has no Alchemy or no AlchemyHerbs.
+local function recordHerbPlan()
+	local c = Chars.me()
+	if not c then return end
+	c.herbPlan = ns.Deps.hasAlchemyHerbs() and ns.Deps.call("AlchemyHerbsAPI.GetPlan") or nil
+	ns.Engine.changed("professions")
+end
+
 function Chars.displayName(key)
 	local c = ns.db.chars[key]
 	return c and c.name or key:match("^[^ -]+") or key
@@ -208,6 +217,9 @@ ns.part("chars", function()
 	recordIdentity()
 	recordProfessions()
 	recordBags()
+	recordHerbPlan()
+	-- AlchemyHerbs calls back when its plan changes (skill-up, target, settings).
+	if ns.Deps.hasAlchemyHerbs() then ns.Deps.call("AlchemyHerbsAPI.RegisterCallback", ns.name, recordHerbPlan) end
 	ns.on("SKILL_LINES_CHANGED", recordProfessions)
 	ns.on("PLAYER_LEVEL_UP", recordIdentity)
 	ns.on("BAG_UPDATE_DELAYED", function()
