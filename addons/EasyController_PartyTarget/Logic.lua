@@ -29,6 +29,18 @@ function ns.MacroText(cast)
 	return "/cast [@target,help] " .. cast
 end
 
+-- Easy Controller's right-stick release snippet (ConsumableWheel.lua LET_GO)
+-- aims a party wheel at a fixed 5 places ("party and 5"), so a flick toward
+-- the 6th went to the nearest of the five: you. Returns the snippet aiming
+-- at `n` places, or nil when the text isn't there (Easy Controller changed).
+local FIXED = "party and 5 or"
+function ns.PatchLetGo(snippet, n)
+	if type(snippet) ~= "string" then return nil end
+	local at = snippet:find(FIXED, 1, true)
+	if not at or snippet:find(FIXED, at + 1, true) then return nil end
+	return snippet:sub(1, at - 1) .. "party and " .. n .. " or" .. snippet:sub(at + #FIXED)
+end
+
 -- Easy Controller's attribute key for a party spell wheel's slot (its one page)
 function ns.SlotKey(spellID, slot)
 	return "ck-p" .. spellID .. "-1-" .. slot

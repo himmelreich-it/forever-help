@@ -2,7 +2,7 @@
 ## Title: Easy Controller - Party Target
 ## Category: Forever Help
 ## Notes: Adds your current target to Easy Controller's party spell wheel, as a sixth fixed place.
-## Version: 0.1.0
+## Version: 0.1.1
 ## Dependencies: EasyController
 
 Logic.lua
