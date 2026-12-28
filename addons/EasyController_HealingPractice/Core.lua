@@ -29,6 +29,7 @@ local LATE, LATE_MOST = 0.5, 1 -- a hit delays your cast this much, all of them 
 
 local oath, critWorth, keeps = nil, 1.5, 0 -- as your talents have them, read when a practice starts
 local specials = {} -- spell ID -> what a pretended spell does (ns.ParseSpecial)
+local curing -- { place, id, at }: the last cure pressed, until the game refuses it
 local usedUp = {} -- spell ID -> true: once a fight
 local pretendAt = 0
 local moving = false
@@ -93,6 +94,14 @@ local function readSpell(id)
 end
 
 function ns.IsHeal(id) return readSpell(id) ~= nil end
+
+-- Purify and the like: a real cast on you, so its mana is really gone; it
+-- cures the member you picked. nil: not one of those
+local function readCure(id)
+	local what = specials[id]
+	if not (what and what.kind == "cleanse") then return nil end
+	return { name = C_Spell.GetSpellName(id) or "", cure = what, cast = 0, cost = manaCost(id) }
+end
 
 -- Oath of Light on the tank and your talents. True: the game hasn't loaded a text yet
 local function readTalents()
@@ -171,7 +180,7 @@ function ns.Start(retried)
 	wipe(specials)
 	wipe(usedUp)
 	wipe(late)
-	realHeal, unsure = nil, nil
+	realHeal, unsure, curing = nil, nil, nil
 	pretendAt = 0
 	local ids = ns.Wheel.Spells()
 	local mode = _G.EasyController_HealModeAPI
@@ -219,7 +228,7 @@ function ns.Start(retried)
 	end
 	if mode then
 		mode.Practice({
-			isHeal = ns.IsHeal,
+			isHeal = function(id) return ns.IsHeal(id) or readCure(id) ~= nil end,
 			used = ns.PlaceUsed,
 			member = function(i)
 				fight.members[i].note = fight:Note(i)
@@ -334,13 +343,17 @@ end
 function ns.PlaceUsed(i)
 	if not running then return end
 	used = { place = i, at = GetTime() }
+	curing = nil
 	log("place", i)
 end
 
 function land(cast)
 	local fight = ns.fight
-	fight.stats.casts = fight.stats.casts + 1
 	fight.stats.mana = fight.stats.mana + cast.spell.cost
+	if cast.spell.cure then
+		return log("cure", cast.place, fight:Cure(cast.place, cast.spell.cure) and "cured" or "nothing to cure")
+	end
+	fight.stats.casts = fight.stats.casts + 1
 	local heal = cast.spell.heal
 	-- (as the real cast was; rolled only when the game didn't tell)
 	local critChance = open(pcall(GetSpellCritChance)) or 0
@@ -413,10 +426,11 @@ local function onCast(event, guid, id)
 	casts[guid] = nil
 	ns.MarkRow(nil)
 	if event ~= "UNIT_SPELLCAST_SUCCEEDED" then return end
+	curing = nil
 	if unsure then settle(nil) end
 	local real = realHeal
 	realHeal = nil
-	if cast.spell.vigil then
+	if cast.spell.vigil or cast.spell.cure then
 		arrive(cast)
 	elseif real and GetTime() - real.at < 0.2 then
 		cast.crit = real.crit
@@ -426,8 +440,21 @@ local function onCast(event, guid, id)
 	end
 end
 
+-- The game may refuse a cure because nothing ails you (not known for Forever):
+-- the member is cured all the same, only your mana stays
+local function refused(text)
+	if issecretvalue(text) or type(text) ~= "string" then return end
+	log("refused", text)
+	local cure = curing
+	if cure and GetTime() - cure.at < USED_FOR and text:lower():find("nothing to", 1, true) then
+		curing = nil
+		pretend(cure.place, cure.id)
+	end
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("UI_ERROR_MESSAGE")
 for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "PLAYER_DEAD",
 	"PLAYER_LEAVING_WORLD", "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING" }) do
 	f:RegisterEvent(event)
@@ -467,15 +494,23 @@ f:SetScript("OnEvent", function(self, event, ...)
 		log(event, select(2, ...))
 		local _, action, flag = ...
 		if action == "HEAL" then onRealHeal(flag == "CRITICAL") end
+	elseif event == "UI_ERROR_MESSAGE" then
+		refused((select(2, ...)))
 	elseif event == "UNIT_SPELLCAST_SENT" then
 		local _, _, guid, id = ...
 		if issecretvalue(guid) or issecretvalue(id) then return log("hidden cast") end
 		log("SENT", guid, id)
-		local spell = used and GetTime() - used.at < USED_FOR and readSpell(id)
+		local spell = used and GetTime() - used.at < USED_FOR and (readSpell(id) or readCure(id))
+		if spell and spell.cure then curing = { place = used.place, id = id, at = GetTime() } end
 		if spell then casts[guid] = { place = used.place, spell = spell } end
 		used = nil
 	else
 		local _, guid, id = ...
+		-- (refused before it was even sent)
+		if event == "UNIT_SPELLCAST_FAILED" and used and not issecretvalue(id) and readCure(id) then
+			curing = { place = used.place, id = id, at = used.at }
+			used = nil
+		end
 		if not issecretvalue(guid) then onCast(event, guid, id) end
 	end
 end)

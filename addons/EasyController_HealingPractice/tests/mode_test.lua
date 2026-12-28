@@ -93,6 +93,37 @@ clock = 20
 ns.fight.members[2].ill = { kind = "poison", since = 0, at = 99, left = 5 }
 given.pretend(2, 5)
 t.eq({ given.member(2).note, given.can(5) }, { nil, true }, "cured, and again later")
+-- Purify is a real cast: cures, and its mana counts
+t.eq(given.isHeal(5), true, "Purify may be cast")
+_G.C_Spell.GetSpellPowerCost = function() return { { type = 0, cost = 73 } } end
+local function ill() ns.fight.members[2].ill = { kind = "poison", since = 0, at = 99, left = 5 } end
+ill()
+local mana, count = ns.fight.stats.mana, ns.fight.stats.casts
+given.used(2)
+events(widget(), "UNIT_SPELLCAST_SENT", "player", "You", "p", 5)
+t.eq(given.member(2).note, "POISON", "not before it lands")
+events(widget(), "UNIT_SPELLCAST_SUCCEEDED", "player", "p", 5)
+t.eq({ given.member(2).note, ns.fight.stats.mana - mana, ns.fight.stats.casts - count }, { nil, 73, 0 }, "cured for its mana")
+-- Out of mana: not cured; "nothing to dispel", sent or not: cured all the same
+ill()
+clock = 30
+given.used(2)
+events(widget(), "UNIT_SPELLCAST_FAILED", "player", "q", 5)
+events(widget(), "UI_ERROR_MESSAGE", 5, "Not enough mana")
+t.eq(given.member(2).note, "POISON", "no mana, no cure")
+clock = 40
+given.used(2)
+events(widget(), "UNIT_SPELLCAST_FAILED", "player", "r", 5)
+events(widget(), "UI_ERROR_MESSAGE", 6, "Nothing to dispel")
+t.eq(given.member(2).note, nil, "refused before it was sent")
+ill()
+clock = 50
+given.used(2)
+events(widget(), "UNIT_SPELLCAST_SENT", "player", "You", "s", 5)
+events(widget(), "UNIT_SPELLCAST_FAILED", "player", "s", 5)
+events(widget(), "UI_ERROR_MESSAGE", 6, "Nothing to dispel")
+t.eq(given.member(2).note, nil, "refused after")
+_G.C_Spell.GetSpellPowerCost = function() return {} end
 -- Hit while casting: the heal comes later
 ns.db.delays = true
 local real = math.random
