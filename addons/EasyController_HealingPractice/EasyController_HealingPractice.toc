@@ -1,0 +1,17 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Easy Controller - Healing Practice
+## Category: Forever Help
+## Notes: Practise healing alone: a pretend party and boss fight on Easy Controller's party spell wheel. Out of combat, not in a group. /ecpractice
+## Version: 0.5.3
+## Dependencies: EasyController
+## OptionalDeps: EasyController_PartyTarget, EasyController_BiggerPartyWheel, EasyController_HealMode
+## SavedVariables: EasyController_HealingPracticeDB
+
+Heals.lua
+Talents.lua
+Fight.lua
+Wheel.lua
+Panel.lua
+Loot.lua
+Core.lua
+MinimapButton.lua

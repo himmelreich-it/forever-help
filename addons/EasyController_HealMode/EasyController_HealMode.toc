@@ -1,0 +1,16 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Easy Controller - Healing Mode
+## Category: Forever Help
+## Notes: One button turns the D-pad into your party and the face buttons into eight heals, all shown in the middle of the screen. /echeal
+## Version: 0.5.1
+## Dependencies: EasyController
+## SavedVariablesPerCharacter: EasyController_HealModeDB
+
+Logic.lua
+Snippets.lua
+Secure.lua
+Catalog.lua
+GroupWindow.lua
+View.lua
+Settings.lua
+Core.lua
