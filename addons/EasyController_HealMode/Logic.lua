@@ -30,6 +30,24 @@ ns.DEFAULTS = {
 	PALADIN = { Y = 19750, B = 635, X = 1152, LY = 633, LB = 1022, LX = 1044, LA = 19752 },
 }
 
+local function set(...)
+	local ids = {}
+	for _, id in ipairs({ ... }) do ids[id] = true end
+	return ids
+end
+
+-- The buffs shown on the party, by spell ID, every rank (this client's IDs)
+ns.OATH = set(1328548)
+ns.BLESSINGS = set(
+	19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916, -- Might, Greater
+	19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918, -- Wisdom, Greater
+	20217, 25898, -- Kings, Greater
+	19977, 19978, 19979, 25890, -- Light, Greater
+	20911, 20912, 20913, 20914, 25899, -- Sanctuary, Greater
+	1022, 5599, 10278, -- Protection
+	1044, -- Freedom
+	6940, 20729) -- Sacrifice
+
 -- The keys to take. prefixes: layer -> what its trigger adds to a key
 -- ("SHIFT-"), nil when nothing. filled: slot index -> true. Returns
 -- slot index -> key, and { key, member }.
@@ -58,7 +76,7 @@ end
 -- The display's place: its middle from the screen's middle, in the screen's
 -- units, and its size. COVERS: how far it reaches from there at size 1.
 ns.HOME = { x = 0, y = -170, scale = 1 }
-ns.COVERS = { x = 316, up = 64, down = 178 }
+ns.COVERS = { x = 334, up = 80, down = 187 }
 
 -- Kept whole on a screen of this size
 function ns.ClampPlace(x, y, scale, width, height)

@@ -10,7 +10,7 @@ local _, ns = ...
 local View = {}
 ns.View = View
 
-local TILE_W, TILE_H, GAP = 96, 30, 4
+local TILE_W, TILE_H, GAP = 108, 36, 4
 local ICON = 30
 local PANE_W, PANE_H = 162, 122
 local EVERY = 0.1
@@ -203,7 +203,10 @@ function View.Build(saved)
 	frame.hint:SetPoint("BOTTOM", frame, "TOP", 0, 44)
 
 	local dx, dy = TILE_W + GAP, TILE_H + GAP
-	for i, at in ipairs({ { 0, 0 }, { 0, dy }, { dx, 0 }, { 0, -dy }, { -dx, 0 } }) do tiles[i] = makeTile(i, at[1], at[2]) end
+	for i, at in ipairs({ { 0, 0 }, { 0, dy }, { dx, 0 }, { 0, -dy }, { -dx, 0 } }) do
+		tiles[i] = makeTile(i, at[1], at[2])
+		ns.Buffs.Attach(tiles[i], ns.MEMBERS[i].unit)
+	end
 
 	-- Y, B, A, X where they are on the controller
 	local places = { { 0, 45 }, { 50, 9 }, { 0, -27 }, { -50, 9 } }
@@ -286,6 +289,7 @@ local function pretend(tile, member)
 	tile:SetStatusBarColor(color.r * 0.85, color.g * 0.85, color.b * 0.85)
 	tile.name:SetText(member.note and "|cffff7060" .. member.note .. "|r" or member.name)
 	drawRole(tile, PRETEND_ROLES[member.role])
+	ns.Buffs.Pretend(tile, db.buffs and member or nil)
 	tile:SetValue(share)
 	tile.hp:SetText(member.dead and "Dead" or math.ceil(share * 100) .. "%")
 	if member.dead then tile.hp:SetTextColor(0.6, 0.6, 0.6)
@@ -301,13 +305,19 @@ function View.Paint()
 	local chosen, practice = ns.Secure.Selected(), ns.practice
 	for i, tile in ipairs(tiles) do
 		local here
-		if practice then here = pretend(tile, practice.member(i)) else here = live(tile, ns.MEMBERS[i].unit) end
+		if practice then
+			here = pretend(tile, practice.member(i))
+		else
+			ns.Buffs.Pretend(tile, nil)
+			here = live(tile, ns.MEMBERS[i].unit)
+		end
 		if not here then
 			-- Nobody there: only its direction, faint
 			tile:SetValue(0)
 			tile.name:SetText("")
 			tile.hp:SetText("")
 			tile.role:Hide()
+			ns.Buffs.Pretend(tile, nil)
 			tile:SetAlpha(0.3)
 		end
 		tile.chosen:SetShown(here and i == chosen)
@@ -398,6 +408,7 @@ function View.Refresh()
 	frame:SetShown(setup or on)
 	ns.HideGroupWindow(on and db.hideGroup)
 	if frame:IsShown() then
+		ns.Buffs.Refresh(db.buffs and not ns.practice)
 		View.Paint()
 		View.Cooldowns()
 	end

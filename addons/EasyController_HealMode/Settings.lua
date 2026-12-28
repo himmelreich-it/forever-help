@@ -286,6 +286,7 @@ local function buildOptions()
 	end
 	check(22, -344, "roles", "Show group roles (tank, healer, damage)")
 	check(370, -344, "mana", "Your mana bar")
+	check(370, -376, "buffs", "Blessing and Oath")
 	check(22, -376, "hideGroup", "Hide the group window while healing mode is on")
 
 	text(window, "GameFontHighlight", "Size of the display"):SetPoint("TOPLEFT", 28, -419)

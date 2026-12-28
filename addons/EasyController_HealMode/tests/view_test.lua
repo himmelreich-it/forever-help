@@ -26,6 +26,17 @@ local function widget(kind)
 	end
 	function w:GetChecked() return self.checked end
 	function w:SetChecked(v) self.checked = v end
+	function w:SetTexture(x) self.texture = x end
+	function w:SetUnit(u) self.unit = u end
+	function w:UpdateAllAuras() self.read = (self.read or 0) + 1 end
+	function w:AddAuraSlot(key, filter, options)
+		self.slots = self.slots or {}
+		self.slots[key] = { filter = filter, ids = options.candidateFilters.includeSpellIDs, button = widget("AuraButton") }
+		options.initializeFrame(self.slots[key].button)
+	end
+	-- (as in the game: nothing moves into an aura button, its parts are born there)
+	function w:SetParent(p) assert(p.kind ~= "AuraButton", "Reparenting disallowed") self.parent = p end
+	function w:SetDurationCooldown(c) assert(c.parent == self, "must be a descendant of owner") self.swirl = c end
 	function w:GetFrameLevel() return 1 end
 	function w:CreateTexture() return widget("Texture") end
 	function w:CreateMaskTexture() return widget("Mask") end
@@ -33,8 +44,9 @@ local function widget(kind)
 	all[#all + 1] = w
 	return setmetatable(w, META)
 end
-_G.CreateFrame = function(kind, _, _, template)
+_G.CreateFrame = function(kind, _, parent, template)
 	local w = widget(kind)
+	w.parent = parent
 	-- (as in the game: this template's own anchors can't be mixed with ours)
 	if template == "CooldownFrameTemplate" then
 		local anchored = true
@@ -44,6 +56,7 @@ _G.CreateFrame = function(kind, _, _, template)
 	end
 	return w
 end
+_G.AuraContainerSortMethod = { Expiration = 4 }
 _G.UIParent = widget()
 _G.SlashCmdList = {}
 _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -116,7 +129,7 @@ _G.ControllerKeyboard = {
 	Mapping = { Apply = no, CoreActive = yes, GameWindow = function() return window end },
 	SetGlyph = function() end,
 }
-local ns = t.load("EasyController_HealMode", "Logic.lua", "Snippets.lua", "Secure.lua", "Catalog.lua", "GroupWindow.lua", "View.lua", "Settings.lua", "Core.lua")
+local ns = t.load("EasyController_HealMode", "Logic.lua", "Snippets.lua", "Secure.lua", "Catalog.lua", "GroupWindow.lua", "Buffs.lua", "View.lua", "Settings.lua", "Core.lua")
 events(widget(), "ADDON_LOADED", "EasyController_HealMode")
 events(widget(), "PLAYER_LOGIN")
 
@@ -171,7 +184,7 @@ t.eq(texts()[1], "Name-player", "the real ones again")
 -- A saved place is left as it is at login, whatever the screen's size then
 EasyController_HealModeDB = { x = -26, y = 390, scale = 0.8, point = { "TOP" } }
 events = nil
-ns = t.load("EasyController_HealMode", "Logic.lua", "Snippets.lua", "Secure.lua", "Catalog.lua", "GroupWindow.lua", "View.lua", "Settings.lua", "Core.lua")
+ns = t.load("EasyController_HealMode", "Logic.lua", "Snippets.lua", "Secure.lua", "Catalog.lua", "GroupWindow.lua", "Buffs.lua", "View.lua", "Settings.lua", "Core.lua")
 events(widget(), "ADDON_LOADED", "EasyController_HealMode")
 events(widget(), "PLAYER_LOGIN")
 place = EasyController_HealModeDB
@@ -273,6 +286,40 @@ t.eq(before - bars(), 1, "no bar for who has no mana")
 ns.Secure.On = no
 ns.View.Refresh()
 t.eq(fading, false, "back again")
+
+-- Your blessing and Oath of Light: the game's icons on every tile, plain ones in practice
+local boxes = {}
+for _, w in ipairs(all) do if w.kind == "AuraContainer" then boxes[#boxes + 1] = w end end
+boxes = { select(#boxes - 4, (unpack or table.unpack)(boxes)) } -- (of the addon loaded last)
+local units = {}
+for i, b in ipairs(boxes) do units[i] = b.unit end
+t.eq(units, { "player", "party1", "party2", "party3", "party4" }, "one for each, you too")
+local slot = boxes[1].slots
+t.eq({ slot.oath.filter, slot.oath.ids[1328548], slot.blessing.ids[1044], slot.blessing.ids[1328548] },
+	{ "HELPFUL|PLAYER", true, true }, "yours only, each in its own place")
+t.eq({ slot.oath.button.swirl ~= nil, slot.blessing.button.swirl ~= nil }, { true, true }, "with the time left")
+ns.Secure.On = yes
+local reads = boxes[2].read
+ns.View.Refresh()
+t.eq({ boxes[2].shown, boxes[2].read - reads }, { true, 1 }, "read again when the group changes")
+place.buffs = false
+ns.View.Refresh()
+t.eq(boxes[2].shown, false, "off in the settings")
+place.buffs = true
+pippa.oath, pippa.blessing = 77, 78
+EasyController_HealModeAPI.Practice({ isHeal = yes, member = function() return pippa end, used = no, can = no, pretend = no, window = no, alert = no })
+ns.View.Paint()
+local function pictures()
+	local n = 0
+	for _, w in ipairs(all) do if w.kind == "Texture" and w.shown and (w.texture == 77 or w.texture == 78) then n = n + 1 end end
+	return n
+end
+t.eq({ boxes[2].shown, pictures() }, { false, 10 }, "practice: its own, not the real party's")
+EasyController_HealModeAPI.Practice(nil)
+ns.View.Paint()
+t.eq({ boxes[2].shown, pictures() }, { true, 0 }, "and the real ones again")
+for _, line in ipairs(place.log) do assert(not line:find("buff icons", 1, true), line) end
+
 local tank
 for _, w in ipairs(all) do if w.atlas == "roleicon-tiny-tank" then tank = w end end
 t.eq(tank ~= nil, true, "the tank's icon")
