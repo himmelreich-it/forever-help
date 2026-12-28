@@ -1,0 +1,20 @@
+local t = require("testlib")
+local ns = t.load("EasyController_BiggerPartyWheel", "Logic.lua")
+
+t.eq(ns.MARGIN, 97, "Easy Controller's own margin")
+t.eq(ns.Clamp(500, 1000, 1.5), 500, "room enough: not moved")
+t.eq(ns.Clamp(97, 1000, 1), 97, "own size at the edge: not moved")
+t.eq(ns.Clamp(97, 1000, 2), 194, "twice the size: moved in")
+t.eq(ns.Clamp(950, 1000, 2), 806, "the far edge")
+t.eq(ns.Clamp(97, 300, 2), 97, "screen too small: left alone")
+t.eq(ns.Clamp(ns.Clamp(97, 1000, 2), 1000, 2), 194, "twice over: the same")
+
+t.eq(ns.ParseScale("1.8"), 1.8, "factor")
+t.eq(ns.ParseScale("180"), 1.8, "percent")
+t.eq(ns.ParseScale("180%"), 1.8, "percent sign")
+t.eq(ns.ParseScale("0.2"), 1, "too small")
+t.eq(ns.ParseScale("900"), 2.5, "too big")
+t.eq(ns.ParseScale(""), nil, "nothing")
+t.eq(ns.ParseScale("big"), nil, "not a number")
+
+t.done()

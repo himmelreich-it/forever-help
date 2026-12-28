@@ -1,0 +1,10 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Easy Controller - Bigger Party Wheel
+## Category: Forever Help
+## Notes: Makes Easy Controller's party spell wheel bigger, with a health fill instead of the portraits and health in class colours. /ecwheel
+## Version: 0.2.1
+## Dependencies: EasyController
+## SavedVariables: EasyController_BiggerPartyWheelDB
+
+Logic.lua
+EasyController_BiggerPartyWheel.lua
