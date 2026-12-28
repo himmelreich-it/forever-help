@@ -2,7 +2,7 @@
 ## Title: Easy Controller - Healing Practice
 ## Category: Forever Help
 ## Notes: Practise healing alone: a pretend party and boss fight on Easy Controller's party spell wheel. Out of combat, not in a group. /ecpractice
-## Version: 0.5.4
+## Version: 0.5.5
 ## Dependencies: EasyController
 ## OptionalDeps: EasyController_PartyTarget, EasyController_BiggerPartyWheel, EasyController_HealMode
 ## SavedVariables: EasyController_HealingPracticeDB

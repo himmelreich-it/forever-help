@@ -42,8 +42,9 @@ _G.C_Spell = {
 	GetSpellDescription = function(id) return TEXTS[id] end,
 	GetSpellName = function(id) return "talent " .. id end,
 	RequestLoadSpellData = function() end,
-	GetSpellInfo = function(id) return { name = id == 1 and "Flash of Light" or id == 7 and "Holy Shock" or "Spell " .. id, castTime = 1500 } end,
+	GetSpellInfo = function(id) return { iconID = 50 + id, name = id == 1 and "Flash of Light" or id == 7 and "Holy Shock" or "Spell " .. id, castTime = 1500 } end,
 	GetSpellPowerCost = function() return {} end,
+	GetSpellTexture = function(id) return id == 1328548 and 77 or nil end,
 }
 local looting = false
 local given, calls = nil, 0
@@ -89,6 +90,12 @@ local clock = 10
 _G.GetTime = function() return clock end
 given.pretend(1, 4)
 t.eq(given.member(1).note, "PROTECTED", "Blessing of Protection")
+t.eq(given.member(1).blessing, 54, "its icon on them")
+local tank = given.member(ns.fight.tank)
+t.eq({ tank.role, tank.oath, given.member(1).oath }, { "tank", 77 }, "Oath of Light's on the tank")
+ns.fight.time = ns.fight.time + 11
+t.eq(given.member(1).blessing, nil, "gone when it ends")
+ns.fight.time = ns.fight.time - 11
 clock = 20
 ns.fight.members[2].ill = { kind = "poison", since = 0, at = 99, left = 5 }
 given.pretend(2, 5)
