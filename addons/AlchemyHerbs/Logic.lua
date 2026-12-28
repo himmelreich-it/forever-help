@@ -115,6 +115,17 @@ function Logic.rows(route, plan, have)
 	return rows
 end
 
+-- Tooltip text for a row: what of it to keep for the route.
+function Logic.keepText(row, target)
+	if row.have == 0 then return ("need %d for Alchemy %d"):format(row.need, target) end
+	if row.missing > 0 then
+		return ("keep all %d for Alchemy %d, %d short"):format(row.have, target, row.missing)
+	end
+	local spare = row.have - row.need
+	if spare == 0 then return ("keep all %d for Alchemy %d"):format(row.have, target) end
+	return ("keep %d for Alchemy %d, %d spare"):format(row.need, target, spare)
+end
+
 -- Rank training the target needs beyond the current cap: { rank, ... } in order.
 function Logic.training(route, maxRank, target)
 	local out = {}

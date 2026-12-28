@@ -77,8 +77,7 @@ read_globals = {
 	"C_EquipmentSet", "C_PaperDollInfo", "GetInventoryItemTexture", "UnitCastingInfo",
 	-- AlchemyHerbs (BankDocumentation.lua, PlayerScriptDocumentation.lua)
 	"ReagentsFromBankAllowed",
-	-- BagPad's public API (BagPad/Data/BrokerAPI.lua, version 2)
-	"BagPadAPI",
+	"C_Bank",
 	-- ForeverCore (embedded in SkillUp Forever, Libs/ForeverCore/Expose.lua) and the objective tracker
 	-- colours it lays sections out with (Blizzard_ObjectiveTrackerShared.lua)
 	"ForeverCore", "OBJECTIVE_TRACKER_COLOR",

@@ -88,6 +88,15 @@ t.eq(got, {
 	{ "Empty Vial", "vendor", 69, 5, 64 },
 }, "rows")
 
+-- Tooltip text: none held, short, exact, spare.
+local function keep(need, have)
+	return L.keepText({ need = need, have = have, missing = math.max(0, need - have) }, 150)
+end
+t.eq(keep(17, 0), "need 17 for Alchemy 150", "none held")
+t.eq(keep(17, 5), "keep all 5 for Alchemy 150, 12 short", "short")
+t.eq(keep(17, 17), "keep all 17 for Alchemy 150", "exact")
+t.eq(keep(17, 20), "keep 17 for Alchemy 150, 3 spare", "spare")
+
 -- Skill at or past target: nothing to do. Target above the max is capped.
 local p0 = assert(L.plan(R, { rank = 150, target = 150 }))
 t.eq(#p0.steps, 0, "nothing at target")

@@ -3,9 +3,8 @@
 -- hides a small see-through list, right-click opens the settings (target skill).
 --
 -- Forever notes behind the choices here:
---   * The bank is only readable while it is open, so bank counts come from BagPad's saved
---     snapshot (its public BagPadAPI, version 2: GetItemCount(item).bank for the logged-in
---     character), the same numbers BagPad shows. Bags are read live.
+--   * The bank is only readable while it is open, so it is counted then and saved per character
+--     (tabs are bag IDs 6-14, Enum.BagIndex.CharacterBankTab_1..9). Bags are read live.
 --   * GetProfessionInfo's skill-line IDs differ from the classic ones in Forever, so Alchemy and
 --     Herbalism are found by name. enUS/enGB client names only.
 --   * Recipe colours use effective skill (base + racial bonus); the target is base skill.
@@ -80,44 +79,30 @@ local function scan(first, last, into)
 	end
 end
 
--- BagPad's API, or nil and why the bank can't be counted. BagPad answers zeros until its cache is
--- loaded, so a missing character record means "not ready", never "empty bank".
-local function bagPad()
-	local api = BagPadAPI
-	if type(api) ~= "table" or type(api.GetItemCount) ~= "function" then
-		return nil, "BagPad is not loaded: your bank is not counted."
+-- Saves the bank while it is open. Its slots can read as empty tabs before the client has them:
+-- no slots although tabs are bought means "not ready", so the last count stays.
+local bankOpen = false
+local function saveBank()
+	if not bankOpen then return end
+	local count, slots = {}, 0
+	for bag = Enum.BagIndex.CharacterBankTab_1, Enum.BagIndex.CharacterBankTab_9 do
+		slots = slots + C_Container.GetContainerNumSlots(bag)
 	end
-	if (api.version or 0) < 2 then return nil, "BagPad is too old: your bank is not counted." end
-	if not api:GetCharacter() then return nil, "BagPad has not loaded its data yet: your bank is not counted." end
-	if #api:GetItems("bank") == 0 then
-		return nil, "BagPad has no bank contents for this character yet: open your bank once."
-	end
-	return api
-end
-
--- Bank count of an item from BagPad, 0 when BagPad can't say (see ns.bankStatus).
-local function bankCount(api, id)
-	local c = api:GetItemCount(id)
-	return c and c.bank or 0
+	if slots == 0 and C_Bank.FetchNumPurchasedBankTabs(Enum.BankType.Character) > 0 then return end
+	scan(Enum.BagIndex.CharacterBankTab_1, Enum.BagIndex.CharacterBankTab_9, count)
+	ns.char.bank = count
 end
 
 -- Nil when the bank is counted, else a reason to show.
 function ns.bankStatus()
-	local _, why = bagPad()
-	return why
+	if not ns.char.bank then return "open your bank once on this character, then it is counted." end
 end
 
--- Live bags plus BagPad's bank, for the route's items.
+-- Live bags plus the bank as last seen.
 function ns.holdings()
 	local have = {}
 	for id, n in pairs(bags) do have[id] = n end
-	local api = bagPad()
-	if api then
-		for id in pairs(ns.Route.ITEMS) do
-			local n = bankCount(api, id)
-			if n > 0 then have[id] = (have[id] or 0) + n end
-		end
-	end
+	for id, n in pairs(ns.char.bank or {}) do have[id] = (have[id] or 0) + n end
 	return have
 end
 
@@ -219,15 +204,14 @@ function ns.toggle()
 end
 
 -- For the in-game check of how bank counts behave in Forever. If crafting may take reagents from
--- the closed bank, BagPad's snapshot goes stale after crafting until the bank is opened again.
+-- the closed bank, our saved count goes stale after crafting until the bank is opened again.
 local function check()
 	ns.print("crafting from bank allowed: " .. tostring(ReagentsFromBankAllowed()))
-	local api, why = bagPad()
-	ns.print("BagPad bank: " .. (why or "counted"))
+	ns.print("bank: " .. (ns.bankStatus() or "counted"))
 	for id, item in pairs(ns.Route.ITEMS) do
-		local bag, bank = bags[id] or 0, api and bankCount(api, id) or 0
+		local bag, bank = bags[id] or 0, ns.char.bank and ns.char.bank[id] or 0
 		if bag + bank > 0 then
-			ns.print(("%s: bags %d, BagPad bank %d, GetItemCount %d, with bank %d"):format(item.name, bag, bank,
+			ns.print(("%s: bags %d, bank %d, GetItemCount %d, with bank %d"):format(item.name, bag, bank,
 				C_Item.GetItemCount(id), C_Item.GetItemCount(id, true)))
 		end
 	end
@@ -250,7 +234,6 @@ ns.on("ADDON_LOADED", function(name)
 	ns.db = AlchemyHerbsDB
 	AlchemyHerbsCharDB = AlchemyHerbsCharDB or {}
 	fill(AlchemyHerbsCharDB, charDefaults)
-	AlchemyHerbsCharDB.bank, AlchemyHerbsCharDB.bankSeenAt = nil, nil -- own bank snapshot, before BagPad
 	ns.char = AlchemyHerbsCharDB
 end)
 
@@ -262,15 +245,20 @@ ns.on("PLAYER_LOGIN", function()
 	end
 	ns.on("BAG_UPDATE_DELAYED", function()
 		scan(BAGS_FIRST, BAGS_LAST, bags)
+		saveBank()
 		ns.changed()
 	end)
-	ns.on("SKILL_LINES_CHANGED", ns.changed)
-	-- BagPad tells us when its bank snapshot (or anything else it caches) changes.
-	if type(BagPadAPI) == "table" and type(BagPadAPI.RegisterCallback) == "function" then
-		BagPadAPI:RegisterCallback(ADDON, function(kind)
-			if kind == "bank" or kind == "forget" then ns.changed() end
-		end)
+	local function bankChanged()
+		saveBank()
+		ns.changed()
 	end
+	ns.on("BANKFRAME_OPENED", function()
+		bankOpen = true
+		bankChanged()
+	end)
+	ns.on("PLAYERBANKSLOTS_CHANGED", bankChanged)
+	ns.on("BANKFRAME_CLOSED", function() bankOpen = false end)
+	ns.on("SKILL_LINES_CHANGED", ns.changed)
 end)
 
 SLASH_ALCHEMYHERBS1 = "/herbs"
