@@ -1,6 +1,6 @@
 """Offline reader for Questie's WoW Forever quest database. Standard library only.
 
-QuestieDB ("baked" mode, contracts 5 and 6) stores every quest, NPC, object and item as
+QuestieDB ("baked" mode, contracts 5 to 7) stores every quest, NPC, object and item as
 TOC metadata lines in QuestieDB_Forever.toc:
 
   ## X-Quest-<id>-S: <base64 CBOR map>    scalar fields, keyed by field index
@@ -10,7 +10,9 @@ TOC metadata lines in QuestieDB_Forever.toc:
 A value of the form "~N~" is a chunk header: the real value is the parts
 <key>-1 .. <key>-N joined. From contract 6 the scalar row also carries "p", a bitmask of
 the table fields that are present (bit fieldIndex-1); a table field whose bit is clear is
-absent even if a stale key exists. Field indices come from QuestieDB/src/meta/*Meta.lua.
+absent even if a stale key exists. Contract 7 stores rows the same way, but leaves out NPC
+fields whose value is the same for all (npcMeta.lua, constantValues); none is read here.
+Field indices come from QuestieDB/src/meta/*Meta.lua.
 Static corrections are already folded into these rows. The dynamic ones (by faction or
 class, applied in game) never change level, minimum level or flags, but they do pick
 givers, prerequisites, next quest and races per faction. This reader does not apply them,
@@ -20,7 +22,7 @@ Used by `./bnet questie`. Reads the game folder only; never writes to it.
 """
 import base64, os, re, struct, zlib
 
-CONTRACTS = ("5", "6")
+CONTRACTS = ("5", "6", "7")
 
 # Field indices (QuestieDB/src/meta/questMeta.lua, npcMeta.lua, objectMeta.lua, itemMeta.lua).
 Q_NAME, Q_STARTS, Q_ENDS, Q_MIN_LEVEL, Q_LEVEL, Q_RACES, Q_CLASSES = 1, 2, 3, 4, 5, 6, 7
