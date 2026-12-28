@@ -1,0 +1,21 @@
+local t = require("testlib")
+local ns = t.load("EasyController_HealMode", "Logic.lua")
+
+local heals, picks = ns.Keys({ [2] = "SHIFT-", [3] = "ALT-" }, { [1] = true, [2] = true, [6] = true, [7] = true })
+t.eq(heals, { "PAD4", "PAD2", "PAD1", nil, "SHIFT-PAD4", "SHIFT-PAD2", "SHIFT-PAD1", nil, "ALT-PAD4", "ALT-PAD2", "ALT-PAD1" },
+	"a button without any heal left to the game")
+t.eq(#picks, 15, "L1 and four directions, alone, with L2 and with R2")
+t.eq({ picks[1], picks[4], picks[5] }, { { "PADLSHOULDER", 1 }, { "PADDUP", 2 }, { "SHIFT-PADDUP", 2 } }, "L1 is you, up is party1, L2 or not")
+heals, picks = ns.Keys({}, { [1] = true, [5] = true })
+t.eq({ heals, #picks }, { { [1] = "PAD4" }, 5 }, "L2 not a modifier")
+
+t.eq({ ns.ParseSlot("L2+Circle  Holy Light(Rank 3) ") }, { "LB", "Holy Light(Rank 3)" }, "slot and spell")
+t.eq({ ns.ParseSlot("square") }, { "X" }, "slot alone")
+t.eq({ ns.ParseSlot("lt+a Purify") }, { "LA", "Purify" }, "letters")
+t.eq(ns.ParseSlot("r2+x Purify"), "RX", "an R2 slot")
+t.eq(ns.ParseSlot(""), nil, "nothing")
+t.eq({ ns.ClampPlace(0, -170, 1, 1228, 768) }, { 0, -170, 1 }, "a place on the screen")
+t.eq({ ns.ClampPlace(900, -900, 1, 1228, 768) }, { 298, -206, 1 }, "kept on the screen")
+t.eq({ ns.ClampPlace(50, 50, 9, 1228, 768) }, { 0, 50, 2 }, "wider than the screen: in its middle")
+t.eq({ ns.ShortName("Blessing of Protection"), ns.ShortName("Holy Light") }, { "Protection", "Holy Light" }, "short names")
+t.done()

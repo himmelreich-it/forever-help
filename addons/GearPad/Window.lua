@@ -130,6 +130,18 @@ function Window.refresh()
 	if button and under and not under:IsVisible() then land(button) end
 end
 
+-- The game can leave its pad cursor suspended with no window open: a quest update that finds the
+-- cursor on a hidden button focuses the closed world map, and that errors halfway
+-- (QuestMapFrame_DoFullUpdate -> FocusMap -> SoftCursor.lua:174, seen 2026-12-28). A window opened
+-- then takes the d-pad and face buttons for good: they are given back in SmartNavigation's OnHide,
+-- and a suspended cursor is never shown, so never hidden. Addons can't lift it; the map does.
+function Window.padStuck()
+	return ns.isGamepadUI() and SmartNavigation ~= nil and SmartNavigation.isCursorSuspended == true
+		and not SmartNavigation:IsShown()
+end
+
+Window.PAD_STUCK = "the game's controller cursor is stuck. Open and close the world map (M on the keyboard) to free it."
+
 function Window.open()
 	if InCombatLockdown() then
 		ns.print("can't open in combat.")
@@ -138,6 +150,12 @@ function Window.open()
 	if not frame then create() end
 	Window.setStatus("")
 	local button = Window.go("list")
+	if Window.padStuck() then
+		-- Mouse only: without ShowUIPanel the game doesn't hand this window the pad.
+		frame:Show()
+		ns.print(Window.PAD_STUCK .. " Until then GearPad works with the mouse only.")
+		return
+	end
 	ShowUIPanel(frame)
 	land(button) -- only now does the navigation know the window
 end

@@ -19,6 +19,7 @@ ns.title = "GearPad"
 
 local defaults = {
 	version = 1,
+	bagIcons = true,
 	minimap = { angle = 225, hide = false },
 }
 
@@ -83,9 +84,11 @@ local function status()
 	local yes = function(b) return b and "yes" or "no" end
 	local manager = GamepadMode and GamepadMode.FrameControlsManager
 	ns.print("gamepad UI: " .. yes(ns.isGamepadUI()) .. ", in combat: " .. yes(InCombatLockdown()))
+	ns.print("items of your sets in your bags: " .. ns.BagIcons.count() .. ", icons on them: " .. yes(ns.db.bagIcons))
 	ns.print("window shown: " .. yes(ns.Window.isShown())
 		.. ", pad focus on window: " .. yes(manager and manager.focusedFrame == ns.Window.frame())
 		.. ", pad cursor active: " .. yes(SmartNavigation and SmartNavigation:IsShown()))
+	if ns.Window.padStuck() then ns.print(ns.Window.PAD_STUCK) end
 end
 
 SLASH_GEARPAD1 = "/gp"
@@ -96,6 +99,10 @@ SlashCmdList.GEARPAD = function(msg)
 	command = command:lower()
 	if command == "status" then
 		status()
+	elseif command == "bags" then
+		ns.db.bagIcons = not ns.db.bagIcons
+		ns.BagIcons.refresh()
+		ns.print("icons on set items in your bags: " .. (ns.db.bagIcons and "on" or "off"))
 	elseif command == "minimap" then
 		ns.db.minimap.hide = not ns.db.minimap.hide
 		ns.UpdateMinimapButton()
@@ -111,7 +118,7 @@ SlashCmdList.GEARPAD = function(msg)
 		ns.Window.toggle()
 	else
 		ns.print("/gp opens the window, /gp wear NAME wears a set, /gp status shows the pad state, "
-			.. "/gp minimap shows or hides the button")
+			.. "/gp bags turns the set icons in your bags on or off, /gp minimap shows or hides the button")
 	end
 end
 

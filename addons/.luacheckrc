@@ -23,6 +23,9 @@ globals = {
 	"PallyAssistDB",
 	"AlchemyHerbsDB", "AlchemyHerbsCharDB", "SLASH_ALCHEMYHERBS1", "AlchemyHerbsAPI",
 	"BlessingsUponYou_SelfDB", "SLASH_BUPSELF1",
+	"EasyController_BiggerPartyWheelDB", "SLASH_ECWHEEL1",
+	"EasyController_HealingPracticeDB", "SLASH_ECPRACTICE1",
+	"EasyController_HealModeDB", "EasyController_HealModeAPI", "SLASH_ECHEAL1",
 }
 
 read_globals = {
@@ -40,6 +43,15 @@ read_globals = {
 	"UnitHealthPercent", "UnitGroupRolesAssigned",
 	-- EasyController_PartyTarget (Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua)
 	"SecureHandlerWrapScript", "SecureHandlerUnwrapScript",
+	-- EasyController_BiggerPartyWheel (ClassColors.lua, Blizzard_Settings_Shared, Blizzard_CombatAudioAlerts)
+	"RAID_CLASS_COLORS", "MinimalSliderWithSteppersMixin", "UnitIsConnected", "CreateColor",
+	-- EasyController_HealingPractice (UnitDocumentation.lua, PlayerScriptDocumentation.lua, SharedConstants.lua)
+	"C_ClassTalents", "C_Traits", "ClearOverrideBindings", "SetOverrideBindingClick", "UnitHealthMax", "UnitPower", "UnitPowerMax", "GetSpellCritChance", "GetClassAtlas",
+	-- EasyController_HealMode (SecureHandlers.lua, CVarScriptsDocumentation.lua, GamepadActionBars and others)
+	"SecureHandlerExecute", "SecureHandlerSetFrameRef", "C_CVar", "C_GamePad", "GetBindingAction",
+	"UnitGroupRolesAssignedEnum", "BagPad", "NUM_BAG_SLOTS", "PlaySound", "SOUNDKIT", "UnitPowerPercent", "IsInInstance", "C_ChatInfo",
+	"LE_PARTY_CATEGORY_INSTANCE", "LE_GAME_ERR_OUT_OF_MANA", "GetBinding", "GetNumBindings", "GetBindingName", "RegisterStateDriver", "GamepadGroupLootRollFrame",
+	"IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown",
 	-- BlessingsUponYou_Self (UnitIsUnit: called by Blizzard_Calendar and others)
 	"UnitIsUnit",
 	-- Legacy globals: undocumented; used by Blizzard's UI code, except
