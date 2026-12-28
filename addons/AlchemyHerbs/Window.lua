@@ -1,7 +1,8 @@
 -- The herb list as a small see-through panel, used when ForeverCore (SkillUp) is not there to
 -- give us a tracker section (Tracker.lua). One line per herb with
--- how many you still need, or "done". Click the title to fold it to one line; drag the title to
--- move it. Only the title takes the mouse, so clicks on the list go through to the world.
+-- "have/need Herb", as in the tracker section: orange while short, green once covered.
+-- Click the title to fold it to one line; drag the title to move it.
+-- Only the title takes the mouse, so clicks on the list go through to the world.
 --
 -- Questie: with "Dock under Questie's tracker" on (the default), the panel hangs below Questie's
 -- quest list while that list is shown, and moves and grows with it; it can't be dragged then.
@@ -35,7 +36,14 @@ local function place()
 	frame:ClearAllPoints()
 	local list = questie()
 	if list then
-		frame:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -4)
+		-- Questie's list can be narrower than the panel (folded), so on the right half of the
+		-- screen line up the right edges: the panel then grows to the left, not off the screen.
+		local x = list:GetCenter()
+		local side = "LEFT"
+		if x and x * list:GetEffectiveScale() > UIParent:GetCenter() * UIParent:GetEffectiveScale() then
+			side = "RIGHT"
+		end
+		frame:SetPoint("TOP" .. side, list, "BOTTOM" .. side, 0, -4)
 	else
 		local pos = ns.db.pos or { x = 20, y = -200 }
 		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pos.x, pos.y)
@@ -64,12 +72,9 @@ local function line(i)
 	l.icon = l:CreateTexture(nil, "ARTWORK")
 	l.icon:SetSize(14, 14)
 	l.icon:SetPoint("LEFT")
-	l.count = l:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	l.count:SetPoint("RIGHT")
-	l.count:SetJustifyH("RIGHT")
 	l.name = l:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	l.name:SetPoint("LEFT", l.icon, "RIGHT", 4, 0)
-	l.name:SetPoint("RIGHT", l.count, "LEFT", -4, 0)
+	l.name:SetPoint("RIGHT")
 	l.name:SetJustifyH("LEFT")
 	l.name:SetWordWrap(false)
 	lines[i] = l
@@ -88,10 +93,11 @@ local function render()
 		local done = {}
 		for _, r in ipairs(state.rows) do
 			if r.kind == "herb" then
+				local count = ("%d/%d"):format(r.have, r.need)
 				if r.missing > 0 then
-					items[#items + 1] = { id = r.id, text = r.name, count = ORANGE .. r.missing .. "|r" }
+					items[#items + 1] = { id = r.id, text = ORANGE .. count .. "|r " .. r.name }
 				else
-					done[#done + 1] = { id = r.id, text = GREY .. r.name .. "|r", count = GREEN .. "done|r" }
+					done[#done + 1] = { id = r.id, text = GREEN .. count .. "|r " .. GREY .. r.name .. "|r" }
 				end
 			end
 		end
@@ -105,7 +111,6 @@ local function render()
 		l.icon:SetTexture(it.id and C_Item.GetItemIconByID(it.id) or nil)
 		l.icon:SetShown(it.id ~= nil)
 		l.name:SetText(it.text)
-		l.count:SetText(it.count or "")
 		l:Show()
 	end
 	for i = #items + 1, #lines do lines[i]:Hide() end
