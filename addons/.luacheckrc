@@ -49,7 +49,7 @@ read_globals = {
 	"C_ClassTalents", "C_Traits", "ClearOverrideBindings", "SetOverrideBindingClick", "UnitHealthMax", "UnitPower", "UnitPowerMax", "GetSpellCritChance", "GetClassAtlas",
 	-- EasyController_HealMode (SecureHandlers.lua, CVarScriptsDocumentation.lua, GamepadActionBars and others)
 	"SecureHandlerExecute", "SecureHandlerSetFrameRef", "C_CVar", "C_GamePad", "GetBindingAction",
-	"UnitGroupRolesAssignedEnum", "BagPad", "NUM_BAG_SLOTS", "PlaySound", "SOUNDKIT", "UnitPowerPercent", "IsInInstance", "C_ChatInfo",
+	"UnitGroupRolesAssignedEnum", "BagPad", "NUM_BAG_SLOTS", "PlaySound", "SOUNDKIT", "UnitPowerPercent", "IsInInstance", "C_ChatInfo", "AuraContainerSortMethod",
 	"LE_PARTY_CATEGORY_INSTANCE", "LE_GAME_ERR_OUT_OF_MANA", "GetBinding", "GetNumBindings", "GetBindingName", "RegisterStateDriver", "GamepadGroupLootRollFrame",
 	"IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown",
 	-- BlessingsUponYou_Self (UnitIsUnit: called by Blizzard_Calendar and others)

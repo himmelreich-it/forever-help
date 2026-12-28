@@ -136,6 +136,7 @@ local function pretend(i, id)
 		said = name .. ": " .. member.name .. " +" .. healed .. " (your mana would be gone)"
 	elseif what.kind == "protect" then
 		if not fight:Protect(i, what.secs, what.wait) then return member.name .. " still has Forbearance" end
+		member.blessing = info and info.iconID
 		said = name .. " on " .. member.name .. (i == fight.tank and ": the boss turns to the others!" or "")
 	else
 		if not fight:Cure(i, what) then return "Nothing to cure on " .. member.name end
@@ -231,8 +232,11 @@ function ns.Start(retried)
 			isHeal = function(id) return ns.IsHeal(id) or readCure(id) ~= nil end,
 			used = ns.PlaceUsed,
 			member = function(i)
-				fight.members[i].note = fight:Note(i)
-				return fight.members[i]
+				local m = fight.members[i]
+				m.note = fight:Note(i)
+				m.oath = oath and m.role == "tank" and C_Spell.GetSpellTexture(OATH) or nil
+				if m.blessing and fight.time >= m.safe then m.blessing = nil end
+				return m
 			end,
 			can = function(id) return specials[id] ~= nil and not usedUp[id] end,
 			pretend = pretend,

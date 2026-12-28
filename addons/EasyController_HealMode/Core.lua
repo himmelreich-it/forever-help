@@ -37,6 +37,8 @@ local function log(...)
 	if #db.log > LOG_MAX then table.remove(db.log, 1) end
 end
 
+ns.Log = log
+
 local function slotIndex(id)
 	for i, slot in ipairs(ns.SLOTS) do if slot.id == id then return i end end
 end
@@ -115,7 +117,7 @@ end
 
 -- practice, or nil when it is over:
 --   isHeal(id): cast for real; its healing goes to the member of used(i)
---   member(i): { name, class, role, hp, max, dead, note }
+--   member(i): { name, class, role, hp, max, dead, note, oath, blessing }, the last two icons
 --   can(id): pretended for now, such as Lay on Hands
 --   window(): true while its loot window has the buttons; alert(): a line to show, or nil
 --   pretend(i, id): a press of one that isn't cast; returns a line to show
@@ -194,6 +196,7 @@ f:SetScript("OnEvent", function(self, event, arg, ...)
 		end
 		if db.roles == nil then db.roles = true end
 		if db.mana == nil then db.mana = true end
+		if db.buffs == nil then db.buffs = true end
 		db.tell = db.tell or "off"
 		for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
 			"SPELL_UPDATE_COOLDOWN", "CVAR_UPDATE", "UPDATE_MACROS",
