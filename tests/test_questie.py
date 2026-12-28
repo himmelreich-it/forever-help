@@ -122,14 +122,19 @@ class QuestieDBTest(unittest.TestCase):
         self.assertIn("after all of: 1, 2", line)
         self.assertIn("after one of: 3", line)
 
-    def test_contract_6_presence_mask(self):
-        # Contract 6 rows carry "p": bit (fieldIndex - 1) set for each present table field.
+    def test_presence_mask(self):
+        for contract in ("6", "7"):
+            with self.subTest(contract=contract):
+                self.check_presence_mask(contract)
+
+    def check_presence_mask(self, contract):
+        # Rows from contract 6 on carry "p": bit (fieldIndex - 1) set for each present table field.
         # startedBy (2) is present; finishedBy (3) has a stale key but its bit is clear.
         row = b64(cbor_map([(1, "Favor for Krazek"), (4, 32), (5, 37), ("p", 1 << 1)]))
         npc = b64(cbor_map([(1, "Krazek")]))
         givers = b64(bytes([0x81, 0x81, 0x19, 0x03, 0x05]))  # [[773]]
         db = self.make_db([f"## X-Quest-627-S: {row}", f"## X-Quest-627-2: {givers}",
-                           f"## X-Quest-627-3: {givers}", f"## X-Npc-773-S: {npc}"], contract="6")
+                           f"## X-Quest-627-3: {givers}", f"## X-Npc-773-S: {npc}"], contract=contract)
         q = db.quest(627)
         self.assertEqual((q["name"], q["level"], q["min_level"]), ("Favor for Krazek", 37, 32))
         self.assertEqual([g["name"] for g in q["starts"]], ["Krazek"])
@@ -156,7 +161,7 @@ class QuestieDBTest(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
         os.makedirs(os.path.join(tmp, "QuestieDB"))
-        for header in ("## X-Mode: source\n## X-Contract-Version: 6\n", "## X-Mode: baked\n## X-Contract-Version: 7\n"):
+        for header in ("## X-Mode: source\n## X-Contract-Version: 7\n", "## X-Mode: baked\n## X-Contract-Version: 8\n"):
             with open(os.path.join(tmp, "QuestieDB", "QuestieDB_Forever.toc"), "w") as f:
                 f.write(header)
             with self.assertRaises(questie.QuestieError):
