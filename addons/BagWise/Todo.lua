@@ -362,10 +362,25 @@ local function create()
 	table.insert(UISpecialFrames, "BagWiseTodoFrame") -- Escape closes it
 end
 
+-- The game's pad cursor can be left suspended with no window open; a window that takes the pad
+-- then never gives the buttons back (GearPad's Window.padStuck has the whole story).
+local function padStuck()
+	return C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
+		and SmartNavigation ~= nil and SmartNavigation.isCursorSuspended == true and not SmartNavigation:IsShown()
+end
+
 function Todo.show(section)
 	if not frame then create() end
 	if not frame:IsShown() then
-		if InCombatLockdown() then frame:Show() else ShowUIPanel(frame) end
+		if InCombatLockdown() then
+			frame:Show()
+		elseif padStuck() then
+			frame:Show() -- mouse only: the pad stays with the game
+			ns.print("the game's controller cursor is stuck. Open and close the world map (M on the keyboard) "
+				.. "to free it. Until then this window works with the mouse only.")
+		else
+			ShowUIPanel(frame)
+		end
 	end
 	Todo.render()
 	if section and sectionY[section] then scroll:SetVerticalScroll(sectionY[section]) end

@@ -2,7 +2,7 @@
 ## Title: GearPad
 ## Category: Forever Help
 ## Notes: Controller-first equipment manager on Blizzard's own equipment sets. /gp
-## Version: 0.2.0
+## Version: 0.3.1
 ## SavedVariables: GearPadDB
 ## IconTexture: Interface\Icons\INV_Chest_Plate06
 ## X-License: GPL-3.0-or-later
@@ -10,6 +10,7 @@
 Logic.lua
 Core.lua
 Sets.lua
+BagIcons.lua
 Window.lua
 Pages.lua
 MinimapButton.lua
