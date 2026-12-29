@@ -197,6 +197,7 @@ f:SetScript("OnEvent", function(self, event, arg, ...)
 		if db.roles == nil then db.roles = true end
 		if db.mana == nil then db.mana = true end
 		if db.buffs == nil then db.buffs = true end
+		if db.hideBar == nil then db.hideBar = true end
 		db.tell = db.tell or "off"
 		for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
 			"SPELL_UPDATE_COOLDOWN", "CVAR_UPDATE", "UPDATE_MACROS",

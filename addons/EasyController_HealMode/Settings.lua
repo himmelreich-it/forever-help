@@ -12,7 +12,7 @@ local Settings = {}
 ns.Settings = Settings
 
 local NAME = "EasyController_HealModeSettingsPad"
-local W, H = 860, 540
+local W, H = 860, 572
 local ROWS, ROW_H, LIST_W = 10, 38, 296
 local ICON = 44
 local KEYS = { PAD1 = "ok", PAD2 = "back", PAD3 = "empty", PADDUP = "up", PADDDOWN = "down", PADDLEFT = "left", PADDRIGHT = "right",
@@ -288,42 +288,43 @@ local function buildOptions()
 	check(370, -344, "mana", "Your mana bar")
 	check(370, -376, "buffs", "Blessing and Oath")
 	check(22, -376, "hideGroup", "Hide the group window while healing mode is on")
+	check(22, -408, "hideBar", "Hide the controller's action bar while healing mode is on")
 
-	text(window, "GameFontHighlight", "Size of the display"):SetPoint("TOPLEFT", 28, -419)
+	text(window, "GameFontHighlight", "Size of the display"):SetPoint("TOPLEFT", 28, -451)
 	local function size(change)
 		return function() ns.View.SetPlace(db.x, db.y, db.scale + change) draw() end
 	end
 	local smaller, bigger = button(window, 30, "-", size(-0.05)), button(window, 30, "+", size(0.05))
-	smaller:SetPoint("TOPLEFT", 170, -413)
-	bigger:SetPoint("TOPLEFT", 254, -413)
-	item(smaller, 185, -426, size(-0.05))
-	item(bigger, 269, -426, size(0.05))
+	smaller:SetPoint("TOPLEFT", 170, -445)
+	bigger:SetPoint("TOPLEFT", 254, -445)
+	item(smaller, 185, -458, size(-0.05))
+	item(bigger, 269, -458, size(0.05))
 	-- Who hears that you are out of mana: a press goes on to the next choice
-	text(window, "GameFontHighlight", "Out of mana, tell"):SetPoint("TOPLEFT", 308, -419)
+	text(window, "GameFontHighlight", "Out of mana, tell"):SetPoint("TOPLEFT", 308, -451)
 	local function tell()
 		db.tell = db.tell == "off" and "party" or db.tell == "party" and "say" or "off"
 		draw()
 	end
 	window.tell = button(window, 90, "", tell)
-	window.tell:SetPoint("TOPLEFT", 430, -413)
-	item(window.tell, 475, -426, tell)
+	window.tell:SetPoint("TOPLEFT", 430, -445)
+	item(window.tell, 475, -458, tell)
 	window.percent = text(window, "GameFontNormal")
-	window.percent:SetPoint("CENTER", window, "TOPLEFT", 227, -426)
+	window.percent:SetPoint("CENTER", window, "TOPLEFT", 227, -458)
 
 	local x = 22
 	for _, b in ipairs({ { "Move the display", function() Settings.Place(true) end }, { "Make the macro", ns.MakeMacro },
 		{ "Empty this button", function() ns.SetSpell(chosen, false) draw() end } }) do
-		button(window, 156, b[1], b[2]):SetPoint("TOPLEFT", x, -456)
+		button(window, 156, b[1], b[2]):SetPoint("TOPLEFT", x, -488)
 		x = x + 164
 	end
 	-- (emptying is a button of the pad's)
 	local placeIt, makeIt = newFrame("Frame", window), newFrame("Frame", window)
 	for n, f in ipairs({ placeIt, makeIt }) do
 		f:SetSize(156, 26)
-		f:SetPoint("TOPLEFT", 22 + (n - 1) * 164, -456)
+		f:SetPoint("TOPLEFT", 22 + (n - 1) * 164, -488)
 	end
-	item(placeIt, 100, -469, function() Settings.Place(true) end)
-	item(makeIt, 264, -469, ns.MakeMacro)
+	item(placeIt, 100, -501, function() Settings.Place(true) end)
+	item(makeIt, 264, -501, ns.MakeMacro)
 end
 
 local function buildList()
@@ -423,8 +424,8 @@ local function build()
 	close:SetPoint("TOPRIGHT", 1, 0)
 	close:SetScript("OnClick", function() Settings.Show(false) end)
 	inset(10, -28, 520, 302)
-	inset(10, -334, 520, 158)
-	inset(534, -28, 316, 464)
+	inset(10, -334, 520, 190)
+	inset(534, -28, 316, 496)
 	buildSlots()
 	buildOptions()
 	buildList()
