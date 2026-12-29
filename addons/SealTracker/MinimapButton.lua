@@ -1,5 +1,5 @@
--- Minimap button, no libraries: left-click locks/unlocks the frames,
--- right-click runs the test, drag moves it around the minimap.
+-- Minimap button, no libraries: left-click locks/unlocks the countdown,
+-- right-click opens the settings, drag moves it around the minimap.
 
 local _, ns = ...
 
@@ -24,7 +24,9 @@ local function dragUpdate()
 end
 
 function ns.CreateMinimapButton()
-	button = CreateFrame("Button", "SealTrackerMinimapButton", Minimap)
+	-- (a parent given to CreateFrame wakes the gamepad's navigation)
+	button = CreateFrame("Button", "SealTrackerMinimapButton")
+	button:SetParent(Minimap)
 	button:SetSize(31, 31)
 	button:SetFrameStrata("MEDIUM")
 	button:SetFrameLevel(8)
@@ -49,7 +51,7 @@ function ns.CreateMinimapButton()
 
 	button:SetScript("OnClick", function(_, mouse)
 		if mouse == "RightButton" then
-			ns.Test()
+			ns.OpenSettings()
 		else
 			ns.ToggleLock()
 		end
@@ -64,9 +66,9 @@ function ns.CreateMinimapButton()
 	button:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:AddLine("Seal Tracker")
-		GameTooltip:AddLine(SealTrackerDB.locked and "Frames locked" or "Frames unlocked: drag them", 1, 1, 1)
+		GameTooltip:AddLine(SealTrackerDB.locked and "Countdown locked" or "Countdown unlocked: drag it", 1, 1, 1)
 		GameTooltip:AddLine("Left-click: lock / unlock", 0.7, 0.7, 0.7)
-		GameTooltip:AddLine("Right-click: test the warnings", 0.7, 0.7, 0.7)
+		GameTooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
 		GameTooltip:AddLine("Drag: move this button", 0.7, 0.7, 0.7)
 		GameTooltip:Show()
 	end)
@@ -81,6 +83,6 @@ end
 function ns.UpdateMinimapButton()
 	if not button then return end
 	button:SetShown(not SealTrackerDB.minimap.hide)
-	-- Unlocked shows the icon in grey, a cue that the frames are movable.
+	-- Unlocked shows the icon in grey, a cue that the countdown is movable.
 	button.icon:SetDesaturated(not SealTrackerDB.locked)
 end

@@ -14,18 +14,19 @@
 
 local ADDON, ns = ...
 
-ns.WARN_SECONDS = 5 -- warn this long before the Seal runs out
 ns.DEFAULT_DURATION = 30 -- used until the real duration has been seen
 
-local defaults = {
+ns.defaults = {
+	on = true,
+	countdown = true, -- "SEAL 5..1" and "NO SEAL"
+	edge = true, -- the gold screen edge
 	locked = true,
-	positions = {}, -- frame key -> { point, relativePoint, x, y }
+	positions = {}, -- flash = { point, relativePoint, x, y }
 	minimap = { angle = 200, hide = false },
 	durations = {}, -- spellID -> seconds, learned from readable buffs
 }
 
 ns.seal = nil -- { name, icon, spellID, expires (0 = never), predicted }
-
 
 local function isSecret(v)
 	return issecretvalue(v)
@@ -90,7 +91,6 @@ end
 
 function ns.SetSeal(seal)
 	ns.seal = seal
-	ns.expiredAt = nil
 	if ns.Refresh then ns.Refresh() end
 end
 
@@ -121,13 +121,14 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		if arg1 ~= ADDON then return end
 		self:UnregisterEvent("ADDON_LOADED")
 		SealTrackerDB = SealTrackerDB or {}
-		for k, v in pairs(defaults) do
-			if SealTrackerDB[k] == nil then SealTrackerDB[k] = v end
+		for k, v in pairs(ns.defaults) do
+			if SealTrackerDB[k] == nil then SealTrackerDB[k] = type(v) == "table" and CopyTable(v) or v end
 		end
-		SealTrackerDB.trace, SealTrackerDB.debug = nil, nil -- left by the 0.1.3 debugging recorder
+		SealTrackerDB.positions.note = nil -- the bar, gone in 0.2.0
 		local _, class = UnitClass("player")
 		if class ~= "PALADIN" then return end -- stay dormant on other classes
 		ns.enabled = true
+		ns.CreateSettings()
 		ns.CreateDisplay()
 		ns.CreateMinimapButton()
 		self:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -140,20 +141,17 @@ events:SetScript("OnEvent", function(self, event, arg1, _, arg3)
 		onSpellCast(arg3)
 	elseif event == "PLAYER_DEAD" then
 		ns.SetSeal(nil)
-	elseif event == "PLAYER_REGEN_DISABLED" then
+	else -- PLAYER_ENTERING_WORLD, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, UNIT_AURA
 		ns.Rescan()
-		ns.OnCombatStart()
-	else -- PLAYER_ENTERING_WORLD, PLAYER_REGEN_ENABLED, UNIT_AURA
-		ns.Rescan()
+		ns.Refresh()
 	end
 end)
 
 local function setLocked(locked)
-	SealTrackerDB.locked = locked
-	ns.ApplyLock()
-	print("Seal Tracker: frames " .. (locked and "locked" or "unlocked; drag them, then lock again"))
+	ns.Set("locked", locked)
+	local how = SealTrackerDB.on and "drag the countdown, then lock again" or "turn it on (/seal on) to see and drag the countdown"
+	print("Seal Tracker: " .. (locked and "locked" or "unlocked; " .. how))
 end
-ns.SetLocked = setLocked
 
 function ns.ToggleLock()
 	setLocked(not SealTrackerDB.locked)
@@ -167,25 +165,22 @@ SlashCmdList.SEALTRACKER = function(msg)
 		return
 	end
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-	if msg == "lock" then
-		setLocked(true)
-	elseif msg == "unlock" then
-		setLocked(false)
+	if msg == "" then
+		ns.OpenSettings()
+	elseif msg == "on" or msg == "off" then
+		ns.Set("on", msg == "on")
+		print("Seal Tracker: " .. msg)
+	elseif msg == "lock" or msg == "unlock" then
+		setLocked(msg == "lock")
 	elseif msg == "test" then
 		ns.Test()
 	elseif msg == "reset" then
 		SealTrackerDB.positions = {}
-		ns.ApplyPositions()
-		print("Seal Tracker: positions reset")
+		ns.Apply()
+		print("Seal Tracker: position reset")
 	elseif msg == "minimap" then
-		SealTrackerDB.minimap.hide = not SealTrackerDB.minimap.hide
-		ns.UpdateMinimapButton()
+		ns.Set("hide", not SealTrackerDB.minimap.hide)
 	else
-		ns.Rescan()
-		local left = ns.Remaining()
-		local s = ns.seal
-		print("Seal Tracker: " .. (s and (s.name .. (left and string.format(", %.0f s left", left) or ", no expiry")
-			.. (s.predicted and " (from your cast)" or "")) or "no Seal"))
-		print("  /seal lock | unlock | test | reset | minimap")
+		print("Seal Tracker: /seal (the settings) | on | off | lock | unlock | test | reset | minimap")
 	end
 end
