@@ -2,7 +2,7 @@
 ## Title: Easy Controller - Healing Mode
 ## Category: Forever Help
 ## Notes: One button turns the D-pad into your party and the face buttons into eight heals, all shown in the middle of the screen. /echeal
-## Version: 0.6.1
+## Version: 0.7.0
 ## Dependencies: EasyController
 ## SavedVariablesPerCharacter: EasyController_HealModeDB
 

@@ -2,7 +2,8 @@
 -- party, for a practice, and for the spells.
 local t = require("testlib")
 local events, all = nil, {}
-local fading, looting, window = false, false, false
+local looting, window = false, false
+local faded = {} -- frame -> drawn see-through now
 local META = { __index = function(_, k) if k:match("^%u") then return function() end end end }
 local function widget(kind)
 	local w = { kind = kind, attr = {}, scripts = {}, shown = true, texts = {} }
@@ -21,8 +22,13 @@ local function widget(kind)
 	function w:GetHeight() return 768 end
 	function w:SetAtlas(a) self.atlas = a end
 	function w:CreateAnimationGroup()
-		return { CreateAnimation = function() return widget("Alpha") end, SetLooping = function() end,
-			IsPlaying = function() return fading end, Play = function() fading = true end, Stop = function() fading = false end }
+		local target
+		return { CreateAnimation = function()
+				local a = widget("Alpha")
+				function a:SetTarget(region) target = region end
+				return a
+			end, SetLooping = function() end, IsPlaying = function() return faded[target] or false end,
+			Play = function() faded[target] = true end, Stop = function() faded[target] = nil end }
 	end
 	function w:GetChecked() return self.checked end
 	function w:SetChecked(v) self.checked = v end
@@ -86,7 +92,7 @@ _G.RAID_CLASS_COLORS = { PALADIN = { r = 1, g = 0.5, b = 0.7 }, MAGE = { r = 0, 
 _G.CreateColor = function() return {} end
 _G.Enum = { PowerType = { Mana = 0 }, LuaCurveType = { Linear = 1 }, LFGRole = { Tank = 0, Healer = 1, Damage = 2 } }
 _G.UnitGroupRolesAssignedEnum = function(u) return u == "party1" and 0 or 2 end
-_G.PartyFrame = {}
+_G.PartyFrame, _G.GamepadMainActionBarFrame, _G.GamepadPersistentInputLegend = {}, {}, {}
 _G.GamepadGroupLootRollFrame = { IsShown = function() return looting end }
 _G.C_CurveUtil = {
 	CreateCurve = function() return { SetType = function() end, AddPoint = function(self, _, y) self.top = y end } end,
@@ -128,6 +134,8 @@ _G.ControllerKeyboard = {
 	ConsumableWheel = { PlaceHolds = no, OutOfRange = no },
 	Mapping = { Apply = no, CoreActive = yes, GameWindow = function() return window end },
 	SetGlyph = function() end,
+	Paddles = { frame = {} },
+	Toggle = {}, -- (its view: made when first needed)
 }
 local ns = t.load("EasyController_HealMode", "Logic.lua", "Snippets.lua", "Secure.lua", "Catalog.lua", "GroupWindow.lua", "Buffs.lua", "View.lua", "Settings.lua", "Core.lua")
 events(widget(), "ADDON_LOADED", "EasyController_HealMode")
@@ -230,7 +238,19 @@ SlashCmdList.ECHEAL("")
 place.hideGroup = true
 ns.Secure.On = yes
 ns.View.Refresh()
-t.eq(fading, true, "the group window out of sight")
+t.eq(faded[PartyFrame], true, "the group window out of sight")
+local CK = ControllerKeyboard
+t.eq({ faded[GamepadMainActionBarFrame], faded[GamepadPersistentInputLegend], faded[CK.Paddles.frame] }, { true, true, true },
+	"the controller's bar too, without asking")
+local halo = { back = {}, front = {} }
+CK.Toggle.view = { halos = { halo } }
+ns.View.Refresh()
+t.eq({ faded[CK.Toggle.view], faded[halo.back], faded[halo.front] }, { true, true, true }, "and Easy Controller's part with its glow, once it is there")
+place.hideBar = false
+ns.View.Refresh()
+t.eq({ faded[GamepadMainActionBarFrame], faded[CK.Toggle.view], faded[PartyFrame] }, { nil, nil, true }, "off in the settings: the bar only")
+place.hideBar = true
+ns.View.Refresh()
 events(widget(), "PLAYER_REGEN_DISABLED")
 t.eq(ns.Settings.IsShown(), false, "a fight closes the settings")
 looting = true
@@ -285,7 +305,7 @@ ns.View.Paint()
 t.eq(before - bars(), 1, "no bar for who has no mana")
 ns.Secure.On = no
 ns.View.Refresh()
-t.eq(fading, false, "back again")
+t.eq(next(faded), nil, "everything back again")
 
 -- Your blessing and Oath of Light: the game's icons on every tile, plain ones in practice
 local boxes = {}

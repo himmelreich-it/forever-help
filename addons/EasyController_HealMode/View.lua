@@ -407,6 +407,7 @@ function View.Refresh()
 	local on = ns.Secure.On()
 	frame:SetShown(setup or on)
 	ns.HideGroupWindow(on and db.hideGroup)
+	ns.HideController(on and db.hideBar)
 	if frame:IsShown() then
 		ns.Buffs.Refresh(db.buffs and not ns.practice)
 		View.Paint()
